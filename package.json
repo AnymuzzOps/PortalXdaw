@@ -1,0 +1,41 @@
+{
+  "name": "portal-xdaw",
+  "version": "1.0.0",
+  "description": "Portal oficial de instructores XDAW",
+  "scripts": {
+    "test": "playwright test",
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AnymuzzOps/PortalXdaw.git"
+  },
+  "bugs": {
+    "url": "https://github.com/AnymuzzOps/PortalXdaw/issues"
+  },
+  "homepage": "https://github.com/AnymuzzOps/PortalXdaw#readme",
+  "dependencies": {
+    "@fontsource/barlow-condensed": "^5.3.0",
+    "@supabase/ssr": "^0.12.7",
+    "@supabase/supabase-js": "^2.120.0",
+    "lucide-react": "^1.84.0",
+    "next": "^16.4.6",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "^7.0.2"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  }
+}
