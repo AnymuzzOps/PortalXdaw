@@ -1,0 +1,88 @@
+import Link from 'next/link'
+import { ArrowUpRight, Search } from 'lucide-react'
+import { deleteContent, manageContent, manageLicense, manageProfile } from '../app/actions'
+import { dateLabel, licenseStatus, type License } from '../lib/demo'
+import { Heading } from './shell'
+import type { Resource } from './portal'
+
+export const sections = [
+  ['instructores', 'Instructores', 'Aprobación, estado de cuenta y edición básica.'],
+  ['licencias', 'Licencias', 'Asignación, activación y fechas de vencimiento.'],
+  ['contenido', 'Contenido', 'Videos, documentos y permisos de acceso.'],
+  ['permisos', 'Permisos', 'Roles de administrador e instructor.'],
+  ['directorio', 'Directorio público', 'Revisión y aprobación de perfiles.'],
+  ['pagos', 'Pagos', 'Espacio reservado para la gestión administrativa.'],
+] as const
+export type Member = { id: string; revision?: string; name: string; status: string; role: string; publication: string; city?: string; region?: string; specialties?: string; venue?: string; bio?: string; social?: string; photo?: string }
+type AdminLicense = License & { instructor_id: string }
+type AdminResource = Resource & { audience?: string }
+const statuses: Record<string, string> = { pending: 'Pendiente', active: 'Activa', suspended: 'Suspendida', admin: 'Administrador', instructor: 'Instructor', private: 'Privado', requested: 'En revisión', published: 'Publicado', video: 'Video', document: 'Documento', licensed: 'Licencia vigente' }
+
+function Options({ values }: { values: string[] }) {
+  return <>{values.map(value => <option key={value} value={value}>{statuses[value] || value}</option>)}</>
+}
+
+function MemberForm({ row, demo }: { row: Member; demo: boolean }) {
+  return <form action={demo ? undefined : manageProfile}><input type="hidden" name="id" value={row.id} /><input type="hidden" name="revision" value={row.revision || ''} />
+    <fieldset disabled={demo} className="fields"><label>Nombre<input name="name" required defaultValue={row.name} /></label>
+      <label>Estado<select name="status" defaultValue={row.status}><Options values={['pending','active','suspended']} /></select></label>
+      <label>Rol<select name="role" defaultValue={row.role}><Options values={['instructor','admin']} /></select></label>
+      <label>Directorio<select name="publication" defaultValue={row.publication}><Options values={['private','requested','published']} /></select></label>
+      <label className="check wide"><input type="checkbox" name="confirm" required /> Confirmar cambios de cuenta</label>
+      <button className="button primary">Guardar cuenta</button>
+    </fieldset></form>
+}
+
+function LicenseForm({ row, members, demo }: { row?: AdminLicense; members: Member[]; demo: boolean }) {
+  return <form action={demo ? undefined : manageLicense}><input type="hidden" name="id" value={row?.id || ''} />
+    <fieldset disabled={demo} className="fields"><label>Instructor<select name="instructor_id" required defaultValue={row?.instructor_id || ''}><option value="">Selecciona</option>{members.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
+      <label>Tipo<input name="type" required defaultValue={row?.type} /></label><label>Inicio<input type="date" name="starts" required defaultValue={row?.starts} /></label>
+      <label>Vencimiento<input type="date" name="expires" required defaultValue={row?.expires} /></label>
+      <label className="check wide"><input type="checkbox" name="enabled" defaultChecked={row?.enabled ?? true} /> Licencia activa</label>
+      <button className="button primary">{row ? 'Guardar licencia' : 'Asignar licencia'}</button></fieldset></form>
+}
+
+function ContentForm({ row, demo }: { row?: AdminResource; demo: boolean }) {
+  return <><form action={demo ? undefined : manageContent}><input type="hidden" name="id" value={row?.id || ''} />
+    <fieldset disabled={demo} className="fields"><label>Título<input name="title" required defaultValue={row?.title} /></label>
+      <label>Categoría<input name="category" required defaultValue={row?.category} /></label>
+      <label>Formato<select name="kind" defaultValue={row?.kind || 'video'}><Options values={['video','document']} /></select></label>
+      <label>Permisos<select name="audience" defaultValue={row?.audience || 'active'}><option value="active">Cuentas activas</option><option value="licensed">Licencia vigente</option><option value="admin">Administración</option></select></label>
+      <label className="wide">Descripción<textarea name="description" defaultValue={row?.description} /></label>
+      <label className="wide">{row ? 'Reemplazar archivo' : 'Archivo'} (PDF, MP4 o WebM, hasta 20 MB)<input type="file" name="file" accept=".pdf,.mp4,.webm" required={!row} /></label>
+      <button className="button primary">Guardar recurso</button>
+    </fieldset></form>
+    {row && <form action={demo ? undefined : deleteContent} className="spaced"><input type="hidden" name="id" value={row.id} /><fieldset disabled={demo} className="fields">
+      <label className="check wide"><input type="checkbox" name="confirm" required /> Confirmar eliminación del recurso</label><button className="button secondary">Eliminar recurso</button>
+    </fieldset></form>}</>
+}
+
+export function Admin({ base, section, members, licenses, resources, search, filter }: {
+  base: string; section?: string; members: Member[]; licenses: AdminLicense[]; resources: AdminResource[]; search: string; filter: string
+}) {
+  const demo = base === '/demo'
+  const matches = (value: string) => value.toLocaleLowerCase('es').includes(search.toLocaleLowerCase('es'))
+  const memberRows = members.filter(m => matches(m.name) && (!filter || [m.status,m.role,m.publication].includes(filter)))
+  const licenseRows = licenses.filter(l => matches(l.type + ' ' + (members.find(m => m.id === l.instructor_id)?.name || '')) && (!filter || licenseStatus(l) === filter))
+  const items = resources.filter(r => matches(r.title + ' ' + r.category) && (!filter || r.kind === filter))
+  const people = ['instructores','permisos','directorio'].includes(section || '')
+  const options = section === 'instructores' ? ['pending','active','suspended'] : section === 'permisos' ? ['admin','instructor'] : section === 'directorio' ? ['private','requested','published'] : section === 'licencias' ? ['Vigente','Próxima a vencer','Vencida','Inactiva','Programada'] : ['video','document']
+  const title = sections.find(([slug]) => slug === section)
+  return <><Heading title={title?.[1] || 'Administración'} description={title?.[2] || 'Gestiona el portal de instructores XDAW.'} />
+    <nav className="tabs" aria-label="Administración"><Link href={base + '/admin'} aria-current={!section ? 'page' : undefined}>Resumen</Link>{sections.map(([slug,label]) => <Link key={slug} href={base + '/admin/' + slug} aria-current={section === slug ? 'page' : undefined}>{label}</Link>)}</nav>
+    {demo && <p className="notice">Panel de demostración con registros de ejemplo. Los cambios requieren una sesión administrativa.</p>}
+    {!section ? <div className="library-grid">{sections.map(([slug,label,description]) => <Link className="panel admin-tile" key={slug} href={base + '/admin/' + slug}><h2>{label}</h2><p>{description}</p><ArrowUpRight size={20} /></Link>)}</div> : section === 'pagos' ? <p className="panel empty">No hay operaciones de pago configuradas.</p> : <>
+      <form className="filters"><label>Buscar<input name="q" type="search" defaultValue={search} /></label><label>Filtrar<select name="filtro" defaultValue={filter}><option value="">Todos</option><Options values={options} /></select></label><button className="button secondary"><Search size={16} /> Buscar</button></form>
+      {section === 'licencias' && <details className="panel form-panel"><summary>Asignar licencia</summary><LicenseForm members={members} demo={demo} /></details>}
+      {section === 'contenido' && <details className="panel form-panel"><summary>Subir recurso</summary><ContentForm demo={demo} /></details>}
+      <div className="panel table-wrap spaced" tabIndex={0} role="region" aria-label="Resultados administrativos"><table><thead><tr><th scope="col">{people ? 'Instructor' : section === 'licencias' ? 'Licencia' : 'Recurso'}</th><th scope="col">Estado o categoría</th><th scope="col">Acciones</th></tr></thead><tbody>
+        {people && memberRows.map(row => <tr key={row.id}><th scope="row">{row.name}</th><td>{statuses[section === 'directorio' ? row.publication : section === 'permisos' ? row.role : row.status]}</td><td><details><summary>Revisar</summary>
+          {section === 'directorio' && <div className="directory-review">{row.photo && <a href={row.photo} rel="noreferrer">Ver fotografía</a>}<p>{[row.city,row.region,row.specialties,row.venue].filter(Boolean).join(' · ')}</p>{row.bio && <p>{row.bio}</p>}{row.social && <a href={row.social} rel="noreferrer">Red social profesional</a>}</div>}
+          <MemberForm row={row} demo={demo} /></details></td></tr>)}
+        {section === 'licencias' && licenseRows.map(row => <tr key={row.id}><th scope="row">{row.type}<small>{members.find(m => m.id === row.instructor_id)?.name}</small></th><td>{licenseStatus(row)}<small>Vence el {dateLabel(row.expires)}</small></td><td><details><summary>Editar</summary><LicenseForm row={row} members={members} demo={demo} /></details></td></tr>)}
+        {section === 'contenido' && items.map(row => <tr key={row.id}><th scope="row">{row.title}</th><td>{row.category}</td><td><details><summary>Editar</summary><ContentForm row={row} demo={demo} /></details></td></tr>)}
+        {!(people ? memberRows.length : section === 'licencias' ? licenseRows.length : items.length) && <tr><td colSpan={3}>No se encontraron registros.</td></tr>}
+      </tbody></table></div>
+    </>}
+  </>
+}
