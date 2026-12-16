@@ -1,3 +1,4 @@
+import { preload } from 'react-dom'
 import { notFound, redirect } from 'next/navigation'
 import { Access, type AccessMode } from '../../components/access'
 import { Admin, sections, type Member } from '../../components/admin'
@@ -29,12 +30,14 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     (section && (page !== 'admin' || !sections.some(([slug]) => slug === section)))) notFound()
   const demo = root === 'demo'
   const base = demo ? '/demo' : '/portal'
-  const session = demo ? null : await requireAccount(page === 'admin')
+  if (!demo && !page) preload('/brand/comunidad.webp', { as: 'image', fetchPriority: 'high' })
+  const session = demo ? null : await requireAccount(page === 'admin', !page || page === 'licencias')
   const profile = session?.profile || demoProfile
   const db = session?.db
   const [licenseResult, resourceResult, memberResult] = await Promise.all([
-    db && (!page || page === 'licencias' || section === 'licencias') ?
-      (section === 'licencias' ? db.from('licenses').select('*') : db.from('licenses').select('*').eq('instructor_id', session.user.id)).order('expires', { ascending: false }) : null,
+    db && section === 'licencias'
+      ? db.from('licenses').select('*').order('expires', { ascending: false })
+      : session?.licenseResult,
     db && (page === 'videos' || page === 'documentos' || section === 'contenido') ?
       db.from('resources').select('id,kind,title,category,description,audience').order('title') : null,
     db && section && ['instructores','licencias','directorio','permisos'].includes(section) ?

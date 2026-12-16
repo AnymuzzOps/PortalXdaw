@@ -16,7 +16,12 @@ export async function proxy(request: NextRequest) {
       },
     },
   })
-  await db.auth.getUser()
+  if (request.method === 'GET' && request.nextUrl.pathname === '/portal') {
+    // Only refresh cookies here. requireAccount verifies the user before any query.
+    await db.auth.getSession()
+  } else {
+    await db.auth.getUser()
+  }
   response.headers.set('Cache-Control', 'private, no-store')
   return response
 }
