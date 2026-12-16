@@ -21,17 +21,23 @@ export async function database() {
   })
 }
 
-export async function account() {
+export async function account(includeLicenses = false) {
   const db = await database()
   if (!db) return null
   const { data: { user } } = await db.auth.getUser()
   if (!user) return null
-  const { data: profile } = await db.from('profiles').select('*').eq('id', user.id).maybeSingle()
-  return profile ? { db, user, profile } : null
+  // RLS checks active membership independently on the user's licenses.
+  const [{ data: profile }, licenseResult] = await Promise.all([
+    db.from('profiles').select('*').eq('id', user.id).maybeSingle(),
+    includeLicenses
+      ? db.from('licenses').select('*').eq('instructor_id', user.id).order('expires', { ascending: false })
+      : null,
+  ])
+  return profile ? { db, user, profile, licenseResult } : null
 }
 
-export async function requireAccount(admin = false) {
-  const session = await account()
+export async function requireAccount(admin = false, includeLicenses = false) {
+  const session = await account(includeLicenses)
   if (!session) redirect('/acceso')
   if (session.profile.status !== 'active' || (admin && session.profile.role !== 'admin')) {
     redirect('/denegado')
