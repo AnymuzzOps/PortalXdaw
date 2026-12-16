@@ -58,3 +58,25 @@ test('estado de licencia usa fecha civil de Chile y respeta inicio y activación
   expect(licenseStatus({ ...license, expires: '2027-01-01' }, now)).toBe('Vigente')
   expect(licenseStatus({ ...license, enabled: false }, now)).toBe('Inactiva')
 })
+
+test('los accesos móviles conservan la vigencia entre inicio y licencia', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 680 })
+  await page.goto('/demo')
+  const dock = page.getByRole('navigation', { name: 'Accesos móviles' })
+  await expect(dock.getByRole('link', { name: 'Inicio' })).toHaveAttribute('aria-current', 'page')
+  const validity = await page.locator('meter').evaluateAll(meters => meters.map(element => {
+    const meter = element as HTMLMeterElement
+    return { days: meter.value, percent: Math.round(100 * meter.value / meter.max) }
+  }))
+  await dock.getByRole('link', { name: 'Licencia' }).click()
+  await expect(page.getByRole('heading', { name: 'Mi licencia', exact: true })).toBeVisible()
+  await expect(dock.getByRole('link', { name: 'Licencia' })).toHaveAttribute('aria-current', 'page')
+  if (validity.length) {
+    await expect(page.locator('.ring strong')).toHaveText(String(validity[0].days))
+    await expect(page.locator('.ring small')).toHaveText(validity[0].percent + '% de vigencia')
+  } else {
+    await expect(page.locator('.ring')).toHaveCount(0)
+  }
+  await dock.getByRole('link', { name: 'Perfil' }).click()
+  await expect(page.locator('.directory-card h2')).toHaveText(await page.getByRole('textbox', { name: 'Nombre', exact: true }).inputValue())
+})
