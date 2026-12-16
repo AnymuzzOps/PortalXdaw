@@ -1,3 +1,4 @@
+import { cache } from 'react'
 import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
@@ -21,14 +22,24 @@ export async function database() {
   })
 }
 
-export async function account(includeLicenses = false) {
+// React discards this memo after the server render. Never share users across requests.
+const verifiedAccount = cache(async () => {
   const db = await database()
   if (!db) return null
   const { data: { user } } = await db.auth.getUser()
   if (!user) return null
+  // PostgREST builders are lazy. Share the promise, not a builder that executes on each await.
+  const profileQuery = Promise.resolve(db.from('profiles').select('*').eq('id', user.id).maybeSingle())
+  return { db, user, profileQuery }
+})
+
+export async function account(includeLicenses = false) {
+  const identity = await verifiedAccount()
+  if (!identity) return null
+  const { db, user, profileQuery } = identity
   // RLS checks active membership independently on the user's licenses.
   const [{ data: profile }, licenseResult] = await Promise.all([
-    db.from('profiles').select('*').eq('id', user.id).maybeSingle(),
+    profileQuery,
     includeLicenses
       ? db.from('licenses').select('*').eq('instructor_id', user.id).order('expires', { ascending: false })
       : null,

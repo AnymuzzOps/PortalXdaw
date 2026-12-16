@@ -1,4 +1,6 @@
-import Link from 'next/link'
+import Form from 'next/form'
+import Link from './portal-link'
+import { SaveButton } from './submit'
 import { ArrowDownToLine, ArrowRight, ArrowUpRight, BookOpen, CalendarDays, CalendarCheck, CircleCheck, Clapperboard, FileText, Megaphone, Play, Search, ShieldCheck } from 'lucide-react'
 import { currentLicense, dateLabel, licenseStatus, licenseValidity, type License } from '../lib/demo'
 import { saveProfile } from '../app/actions'
@@ -112,7 +114,7 @@ export function ProfilePage({ profile, demo, email }: { profile: Profile; demo: 
       <section className="panel form-panel"><h2>Contacto privado</h2><p>Información disponible para tu cuenta y la administración.</p>
         <fieldset disabled={demo} className="fields"><label>Correo de acceso<input value={email || 'Sin correo demostrativo'} readOnly /></label><label>Teléfono<input type="tel" name="phone" defaultValue={profile.phone} maxLength={40} /></label></fieldset>
       </section>
-      {demo ? <p className="muted">Perfil de ejemplo. La edición se habilita con una cuenta activa.</p> : <button className="button primary">Guardar cambios</button>}
+      {demo ? <p className="muted">Perfil de ejemplo. La edición se habilita con una cuenta activa.</p> : <SaveButton>Guardar cambios</SaveButton>}
     </form></div></>
 }
 
@@ -127,8 +129,8 @@ export function Library({ resources, kind, search, category, selected, demo }: {
   const active = all.find(item => item.id === selected)
   const itemLink = (id: string) => '?' + new URLSearchParams({ ...(search && { q: search }), ...(category && { categoria: category }), recurso: id })
   return <><Heading title={videos ? 'Biblioteca audiovisual' : 'Biblioteca documental'} description={videos ? 'Explora videos de técnica, coreografía y entrenamiento.' : 'Encuentra manuales, guías y materiales para tus clases.'} />
-    <form className="filters panel"><label>Buscar<input name="q" type="search" placeholder="Título o descripción" defaultValue={search} /></label>
-      <label>Categoría<select name="categoria" defaultValue={category}><option value="">Todas</option>{categories.map(value => <option key={value}>{value}</option>)}</select></label><button className="button primary"><Search size={16} /> Buscar</button></form>
+    <Form action="" className="filters panel"><label>Buscar<input name="q" type="search" placeholder="Título o descripción" defaultValue={search} /></label>
+      <label>Categoría<select name="categoria" defaultValue={category}><option value="">Todas</option>{categories.map(value => <option key={value}>{value}</option>)}</select></label><button className="button primary"><Search size={16} /> Buscar</button></Form>
     {active && <section className="panel form-panel preview"><h2>{active.title}</h2><p>{active.description}</p>
       {demo ? <p className="notice">Vista de ejemplo. El archivo protegido estará disponible cuando se conecte el almacenamiento privado.</p> : videos ?
         <video controls preload="none" src={'/media/' + active.id} aria-label={active.title} /> :

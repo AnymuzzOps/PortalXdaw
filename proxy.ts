@@ -16,7 +16,7 @@ export async function proxy(request: NextRequest) {
       },
     },
   })
-  if (request.method === 'GET' && request.nextUrl.pathname === '/portal') {
+  if (request.method === 'GET' && (request.nextUrl.pathname === '/portal' || request.nextUrl.pathname.startsWith('/portal/'))) {
     // Only refresh cookies here. requireAccount verifies the user before any query.
     await db.auth.getSession()
   } else {
