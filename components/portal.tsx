@@ -1,11 +1,26 @@
 import Link from 'next/link'
 import { ArrowDownToLine, ArrowRight, ArrowUpRight, CalendarDays, CircleCheck, Clapperboard, FileText, Megaphone, Play, Search, ShieldCheck } from 'lucide-react'
-import { currentLicense, dateLabel, licenseStatus, type License } from '../lib/demo'
+import { currentLicense, dateLabel, licenseStatus, licenseValidity, type License } from '../lib/demo'
 import { saveProfile } from '../app/actions'
 import { Heading } from './shell'
 
 export type Resource = { id: string; kind: string; title: string; category: string; description: string; image?: string }
 export type Profile = { name: string; status: string; publication: string; phone: string; city: string; region: string; specialties: string; bio: string; venue: string; social: string; photo: string }
+
+export function StatusTag({ status, children }: { status: string; children?: React.ReactNode }) {
+  const tone = ['active', 'published', 'Vigente'].includes(status) ? 'cyan'
+    : ['pending', 'requested', 'Programada', 'Próxima a vencer'].includes(status) ? 'orange'
+    : ['suspended', 'Vencida', 'Inactiva'].includes(status) ? 'magenta' : 'neutral'
+  return <span className={'tag ' + tone}>{children ?? status}</span>
+}
+
+function LicenseMeter({ license }: { license: License }) {
+  const validity = licenseValidity(license)
+  if (!validity) return null
+  const { remaining, total } = validity
+  return <meter className="validity" aria-label="Vigencia restante" min={0} max={total} value={remaining}
+    aria-valuetext={remaining + ' de ' + total + ' días'} />
+}
 
 export function Dashboard({ profile, license, base }: { profile: Profile; license?: License; base: string }) {
   return <>
@@ -18,12 +33,13 @@ export function Dashboard({ profile, license, base }: { profile: Profile; licens
     </section>
     <div className="overview">
       <section className="panel license-panel">
-        <div className="card-top"><span className="iconbox orange"><ShieldCheck size={22} /></span><span className={'tag ' + (license && licenseStatus(license) === 'Vigente' ? 'cyan' : 'orange')}>{license ? licenseStatus(license) : 'Sin licencia'}</span></div>
+        <div className="card-top"><span className="iconbox orange"><ShieldCheck size={22} /></span><StatusTag status={license ? licenseStatus(license) : 'Sin licencia'} /></div>
         <h2>Licencia XDAW</h2><p>{license?.type || 'Aún no tienes una licencia asignada.'}</p>
+        {license && <LicenseMeter license={license} />}
         <div className="license-bottom"><span><CalendarDays size={17} /> {license ? 'Vence el ' + dateLabel(license.expires) : 'Sin fecha de vencimiento'}</span><Link href={base + '/licencias'} aria-label="Ver mi licencia"><ArrowRight size={20} /></Link></div>
       </section>
       <section className="panel account-panel">
-        <div className="card-top">{profile.photo ? <img className="avatar big" src={profile.photo} alt="" /> : <span className="avatar big" aria-hidden="true">{profile.name.split(' ').slice(0, 2).map(word => word[0]).join('')}</span>}<span className="tag cyan"><CircleCheck size={14} /> Cuenta activa</span></div>
+        <div className="card-top">{profile.photo ? <img className="avatar big" src={profile.photo} alt="" /> : <span className="avatar big" aria-hidden="true">{profile.name.split(' ').slice(0, 2).map(word => word[0]).join('')}</span>}<StatusTag status={profile.status}><CircleCheck size={14} /> Cuenta activa</StatusTag></div>
         <h2>{profile.name}</h2><p>{[profile.city, profile.region].filter(Boolean).join(' · ') || 'Cuenta XDAW'}</p>
         <Link className="inline-link" href={base + '/perfil'}>Editar mi perfil <ArrowRight size={17} /></Link>
       </section>
@@ -47,7 +63,7 @@ const publication: Record<string, string> = { private: 'Privado', requested: 'En
 export function ProfilePage({ profile, demo, email }: { profile: Profile; demo: boolean; email?: string }) {
   return <><Heading title="Mi perfil" description="Actualiza tu información y revisa el estado de tu perfil público." />
     <form action={demo ? undefined : saveProfile} className="stack">
-      <section className="panel form-panel"><div className="section-top"><h2>Datos para el directorio</h2><span className="tag cyan">{publication[profile.publication]}</span></div>
+      <section className="panel form-panel"><div className="section-top"><h2>Datos para el directorio</h2><StatusTag status={profile.publication}>{publication[profile.publication]}</StatusTag></div>
         <p>Estos datos podrán aparecer en la web oficial después de la aprobación administrativa.</p>
         <fieldset disabled={demo} className="fields">
           {publicFields.map(([key, label]) => <label key={key}>{label}<input type={key === 'photo' || key === 'social' ? 'url' : 'text'} name={key} defaultValue={profile[key]} required={key === 'name'} /></label>)}
@@ -92,7 +108,7 @@ export function Library({ resources, kind, search, category, selected, demo }: {
 export function Licenses({ licenses }: { licenses: License[] }) {
   const current = currentLicense(licenses)
   return <><Heading title="Mi licencia" description="Consulta el estado y las fechas de tu licencia de instructor." />
-    {current ? <section className="panel form-panel"><div className="section-top"><h2>{current.type}</h2><span className="tag cyan">{licenseStatus(current)}</span></div><dl className="date-grid"><div><dt>Fecha de inicio</dt><dd>{dateLabel(current.starts)}</dd></div><div><dt>Fecha de vencimiento</dt><dd>{dateLabel(current.expires)}</dd></div></dl></section> : <p className="panel empty">Aún no tienes una licencia asignada.</p>}
-    <section className="panel form-panel spaced"><h2>Historial de licencias y renovaciones</h2>{licenses.length ? <ul className="history">{licenses.map(item => <li key={item.id}><strong>{item.type}</strong><span>{dateLabel(item.starts)} al {dateLabel(item.expires)}</span><span className="tag">{licenseStatus(item)}</span></li>)}</ul> : <p>No hay registros.</p>}</section>
+    {current ? <section className="panel form-panel"><div className="section-top"><h2>{current.type}</h2><StatusTag status={licenseStatus(current)} /></div><dl className="date-grid"><div><dt>Fecha de inicio</dt><dd>{dateLabel(current.starts)}</dd></div><div><dt>Fecha de vencimiento</dt><dd>{dateLabel(current.expires)}</dd></div></dl><LicenseMeter license={current} /></section> : <p className="panel empty">Aún no tienes una licencia asignada.</p>}
+    <section className="panel form-panel spaced"><h2>Historial de licencias y renovaciones</h2>{licenses.length ? <ul className="history">{licenses.map(item => <li key={item.id}><strong>{item.type}</strong><span>{dateLabel(item.starts)} al {dateLabel(item.expires)}</span><StatusTag status={licenseStatus(item)} /></li>)}</ul> : <p>No hay registros.</p>}</section>
     <section className="panel form-panel spaced"><h2>Renovación</h2><p>Consulta con el equipo XDAW los requisitos y pasos aplicables a tu caso.</p><a className="inline-link" href="mailto:contacto@xdaw.cl">Contactar al equipo <ArrowUpRight size={16} /></a></section></>
 }

@@ -13,8 +13,21 @@ export const demoResources = [
 ]
 export const demoLicenses = [{ id: 'demo', type: 'Instructor XDAW', starts: '2026-08-01', expires: '2027-08-01', enabled: true }]
 export type License = typeof demoLicenses[number]
+const chileDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Santiago' })
+
+export function licenseValidity(license: License, now = new Date()) {
+  const today = chileDate.format(now)
+  if (!license.enabled || today < license.starts || today > license.expires) return null
+  // Both the start date and the expiration date are covered.
+  const end = Date.parse(license.expires)
+  return {
+    remaining: 1 + (end - Date.parse(today)) / 86400000,
+    total: 1 + (end - Date.parse(license.starts)) / 86400000,
+  }
+}
+
 export function licenseStatus(license: License, now = new Date()) {
-  const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Santiago' }).format(now)
+  const today = chileDate.format(now)
   const days = (Date.parse(license.expires) - Date.parse(today)) / 86400000
   if (!license.enabled) return 'Inactiva'
   if (today < license.starts) return 'Programada'
