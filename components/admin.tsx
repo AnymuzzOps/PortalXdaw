@@ -1,4 +1,6 @@
-import Link from 'next/link'
+import Form from 'next/form'
+import Link from './portal-link'
+import { SaveButton } from './submit'
 import { ArrowUpRight, Search, Users, ShieldCheck, FolderOpen, KeyRound, Globe, Wallet } from 'lucide-react'
 import { deleteContent, manageContent, manageLicense, manageProfile } from '../app/actions'
 import { dateLabel, licenseStatus, type License } from '../lib/demo'
@@ -31,7 +33,7 @@ function MemberForm({ row, demo }: { row: Member; demo: boolean }) {
       <label>Rol<select name="role" defaultValue={row.role}><Options values={['instructor','admin']} /></select></label>
       <label>Directorio<select name="publication" defaultValue={row.publication}><Options values={['private','requested','published']} /></select></label>
       <label className="check wide"><input type="checkbox" name="confirm" required /> Confirmar cambios de cuenta</label>
-      <button className="button primary">Guardar cuenta</button>
+      <SaveButton>Guardar cuenta</SaveButton>
     </fieldset></form>
 }
 
@@ -41,7 +43,7 @@ function LicenseForm({ row, members, demo }: { row?: AdminLicense; members: Memb
       <label>Tipo<input name="type" required defaultValue={row?.type} /></label><label>Inicio<input type="date" name="starts" required defaultValue={row?.starts} /></label>
       <label>Vencimiento<input type="date" name="expires" required defaultValue={row?.expires} /></label>
       <label className="check wide"><input type="checkbox" name="enabled" defaultChecked={row?.enabled ?? true} /> Licencia activa</label>
-      <button className="button primary">{row ? 'Guardar licencia' : 'Asignar licencia'}</button></fieldset></form>
+      <SaveButton>{row ? 'Guardar licencia' : 'Asignar licencia'}</SaveButton></fieldset></form>
 }
 
 function ContentForm({ row, demo }: { row?: AdminResource; demo: boolean }) {
@@ -52,10 +54,10 @@ function ContentForm({ row, demo }: { row?: AdminResource; demo: boolean }) {
       <label>Permisos<select name="audience" defaultValue={row?.audience || 'active'}><option value="active">Cuentas activas</option><option value="licensed">Licencia vigente</option><option value="admin">Administración</option></select></label>
       <label className="wide">Descripción<textarea name="description" defaultValue={row?.description} /></label>
       <label className="wide">{row ? 'Reemplazar archivo' : 'Archivo'} (PDF, MP4 o WebM, hasta 20 MB)<input type="file" name="file" accept=".pdf,.mp4,.webm" required={!row} /></label>
-      <button className="button primary">Guardar recurso</button>
+      <SaveButton>Guardar recurso</SaveButton>
     </fieldset></form>
     {row && <form action={demo ? undefined : deleteContent} className="spaced"><input type="hidden" name="id" value={row.id} /><fieldset disabled={demo} className="fields">
-      <label className="check wide"><input type="checkbox" name="confirm" required /> Confirmar eliminación del recurso</label><button className="button secondary">Eliminar recurso</button>
+      <label className="check wide"><input type="checkbox" name="confirm" required /> Confirmar eliminación del recurso</label><SaveButton secondary>Eliminar recurso</SaveButton>
     </fieldset></form>}</>
 }
 
@@ -77,7 +79,7 @@ export function Admin({ base, section, members, licenses, resources, search, fil
       const Icon = sectionIcons[slug]
       return <Link className="panel admin-tile" key={slug} href={base + '/admin/' + slug}><div className="card-top"><span className="iconbox"><Icon /></span><ArrowUpRight size={20} /></div><h2>{label}</h2><p>{description}</p></Link>
     })}</div> : section === 'pagos' ? <p className="panel empty">No hay operaciones de pago configuradas.</p> : <>
-      <form className="filters"><label>Buscar<input name="q" type="search" defaultValue={search} /></label><label>Filtrar<select name="filtro" defaultValue={filter}><option value="">Todos</option><Options values={options} /></select></label><button className="button secondary"><Search size={16} /> Buscar</button></form>
+      <Form action="" className="filters"><label>Buscar<input name="q" type="search" defaultValue={search} /></label><label>Filtrar<select name="filtro" defaultValue={filter}><option value="">Todos</option><Options values={options} /></select></label><button className="button secondary"><Search size={16} /> Buscar</button></Form>
       {section === 'licencias' && <details className="panel form-panel"><summary>Asignar licencia</summary><LicenseForm members={members} demo={demo} /></details>}
       {section === 'contenido' && <details className="panel form-panel"><summary>Subir recurso</summary><ContentForm demo={demo} /></details>}
       <div className="panel table-wrap spaced" tabIndex={0} role="region" aria-label="Resultados administrativos"><table><thead><tr><th scope="col">{people ? 'Instructor' : section === 'licencias' ? 'Licencia' : 'Recurso'}</th><th scope="col">Estado o categoría</th><th scope="col">Acciones</th></tr></thead><tbody>

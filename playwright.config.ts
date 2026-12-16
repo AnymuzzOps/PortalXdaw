@@ -3,6 +3,7 @@ import { defineConfig } from '@playwright/test'
 const baseURL = process.env.PLAYWRIGHT_BASE_URL
 export default defineConfig({
   testDir: './tests',
+  testIgnore: 'roles.spec.ts', // Run separately with playwright.roles.config.ts after next build.
   workers: 2,
   use: {
     baseURL: baseURL || 'http://localhost:3000',

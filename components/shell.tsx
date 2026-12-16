@@ -1,4 +1,8 @@
-import Link from 'next/link'
+'use client'
+
+import { useRef, useEffect } from 'react'
+import { usePathname } from 'next/navigation'
+import Link from './portal-link'
 import { Activity, ArrowUpRight, CircleUserRound, Clapperboard, FileText, LayoutDashboard, LogIn, LogOut, Menu, ShieldCheck } from 'lucide-react'
 import { logout } from '../app/actions'
 
@@ -11,28 +15,36 @@ const navigation = [
   ['/admin', 'Administración', ShieldCheck],
 ] as const
 
-export function Brand() {
-  return <Link href="/" className="brand"><img src="/brand/logo.webp" alt="XDAW" /><span>PORTAL DE<br />INSTRUCTORES</span></Link>
+export function Brand({ href = '/' }: { href?: string }) {
+  return <Link href={href} className="brand"><img src="/brand/logo.webp" alt="XDAW" /><span>PORTAL DE<br />INSTRUCTORES</span></Link>
 }
 
-export function Shell({ children, base, current, admin, name }: {
-  children: React.ReactNode; base: string; current: string; admin: boolean; name: string
+export function Shell({ children, base, admin, name }: {
+  children: React.ReactNode; base: string; admin: boolean; name: string
 }) {
+  const current = usePathname().slice(base.length)
+  const mobile = useRef<HTMLDetailsElement>(null)
+  useEffect(() => { mobile.current?.removeAttribute('open') }, [current])
   const demo = base === '/demo'
   const compactLabels = ['', 'Perfil', '', 'Docs', 'Licencia', 'Admin']
   const menu = (compact = false) => navigation.filter(([path]) => path !== '/admin' || admin).map(([path, label, Icon], index) => {
     const active = current === path || (path === '/admin' && current.startsWith('/admin/'))
-    return <Link key={path} href={base + path} aria-current={active ? 'page' : undefined}><Icon size={18} aria-hidden="true" />{compact && compactLabels[index] || label}</Link>
+    return <Link key={path} href={base + path} onNavigate={() => mobile.current?.removeAttribute('open')} aria-current={active ? 'page' : undefined}><Icon size={18} aria-hidden="true" />{compact && compactLabels[index] || label}</Link>
   })
   return <div className="shell">
-    <aside className="sidebar"><Brand /><nav aria-label="Principal">{menu()}</nav><div className="side-bottom">
+    <aside className="sidebar"><Brand href={base} /><nav aria-label="Principal">{menu()}</nav><div className="side-bottom">
       <a href="https://anymuzzops.github.io/xdaw/">Web oficial <ArrowUpRight size={15} /></a>
       {demo ? <Link href="/acceso"><LogIn size={17} /> Iniciar sesión</Link> : <form action={logout}><button className="quiet"><LogOut size={17} /> Cerrar sesión</button></form>}
     </div></aside>
     <div className="workspace">
       <header className="topbar">
         <div className="desktop-crumb">Portal XDAW <span>/</span> {navigation.find(([path]) => path === current || (path === '/admin' && current.startsWith('/admin/')))?.[1]}</div>
-        <details className="mobile-menu" key={current}><summary><Menu size={22} /> Menú</summary><nav aria-label="Principal móvil">{menu()}{demo ? <Link href="/acceso">Iniciar sesión</Link> : <form action={logout}><button className="quiet">Cerrar sesión</button></form>}</nav></details>
+        <details className="mobile-menu" ref={mobile} onKeyDown={event => {
+          if (event.key === 'Escape') {
+            event.currentTarget.open = false
+            event.currentTarget.querySelector('summary')?.focus()
+          }
+        }}><summary><Menu size={22} /> Menú</summary><nav aria-label="Principal móvil">{menu()}{demo ? <Link href="/acceso">Iniciar sesión</Link> : <form action={logout}><button className="quiet">Cerrar sesión</button></form>}</nav></details>
         <div className="top-account">{demo && <span className="tag cyan">Modo demostración</span>}<Link className="avatar" href={base + '/perfil'} aria-label={'Perfil de ' + name}>{name.split(' ').slice(0, 2).map(word => word[0]).join('')}</Link></div>
       </header>
       <main className="content" id="contenido">{children}</main>

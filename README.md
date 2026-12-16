@@ -66,7 +66,7 @@ npm run typecheck
 npm run build
 ```
 
-Las pruebas de la interfaz se ejecutan sin Supabase. La validación de correos, políticas y archivos con usuarios reales requiere un proyecto de prueba configurado.
+Las pruebas de navegación incluyen peticiones RSC con 750 ms de latencia simulada. Para probar roles, sesiones y errores de consulta, compila sin credenciales de Supabase y ejecuta `npm test -- --config playwright.roles.config.ts`. Esta segunda suite usa Next.js en el puerto local 4181 y un servidor simulado en el 4182. La validación de correos, políticas y archivos con usuarios reales requiere un proyecto de prueba configurado.
 
 ## Despliegue
 

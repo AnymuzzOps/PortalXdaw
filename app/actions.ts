@@ -65,6 +65,7 @@ export async function saveProfile(form: FormData) {
   const input = profileFields.safeParse(Object.fromEntries(form))
   if (!input.success) return result('/portal/perfil', 'Revisa los campos y los enlaces HTTPS.')
   const { error } = await db.rpc('update_my_profile', { fields: input.data, request_publication: form.get('publish') === 'on' })
+  if (!error) revalidatePath('/portal', 'layout')
   return result('/portal/perfil', error ? 'No se pudo guardar el perfil.' : 'Perfil guardado.')
 }
 

@@ -273,3 +273,8 @@ html { scroll-padding-top:82px; }
   .access-main { padding:15px 16px 36px; align-items:start; }
 }
 @media(prefers-reduced-motion:reduce) { *,*::before,*::after { transition:none!important; } }
+
+/* Keep the current section visible until the router commits its replacement. */
+.shell a:has(> .nav-pending) { position:relative; }
+.nav-pending { position:absolute; inset:auto 12% 0; height:2px; background:var(--orange); pointer-events:none; }
+html:has(.shell) { scrollbar-gutter:stable; }
