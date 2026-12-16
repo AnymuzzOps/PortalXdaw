@@ -3,7 +3,7 @@ import { ArrowUpRight, Search } from 'lucide-react'
 import { deleteContent, manageContent, manageLicense, manageProfile } from '../app/actions'
 import { dateLabel, licenseStatus, type License } from '../lib/demo'
 import { Heading } from './shell'
-import type { Resource } from './portal'
+import { StatusTag, type Resource } from './portal'
 
 export const sections = [
   ['instructores', 'Instructores', 'Aprobación, estado de cuenta y edición básica.'],
@@ -76,10 +76,12 @@ export function Admin({ base, section, members, licenses, resources, search, fil
       {section === 'licencias' && <details className="panel form-panel"><summary>Asignar licencia</summary><LicenseForm members={members} demo={demo} /></details>}
       {section === 'contenido' && <details className="panel form-panel"><summary>Subir recurso</summary><ContentForm demo={demo} /></details>}
       <div className="panel table-wrap spaced" tabIndex={0} role="region" aria-label="Resultados administrativos"><table><thead><tr><th scope="col">{people ? 'Instructor' : section === 'licencias' ? 'Licencia' : 'Recurso'}</th><th scope="col">Estado o categoría</th><th scope="col">Acciones</th></tr></thead><tbody>
-        {people && memberRows.map(row => <tr key={row.id}><th scope="row">{row.name}</th><td>{statuses[section === 'directorio' ? row.publication : section === 'permisos' ? row.role : row.status]}</td><td><details><summary>Revisar</summary>
+        {people && memberRows.map(row => <tr key={row.id}><th scope="row">{row.name}</th><td>{section === 'permisos' ? statuses[row.role] : section === 'directorio'
+          ? <StatusTag status={row.publication}>{statuses[row.publication]}</StatusTag>
+          : <StatusTag status={row.status}>{statuses[row.status]}</StatusTag>}</td><td><details><summary>Revisar</summary>
           {section === 'directorio' && <div className="directory-review">{row.photo && <a href={row.photo} rel="noreferrer">Ver fotografía</a>}<p>{[row.city,row.region,row.specialties,row.venue].filter(Boolean).join(' · ')}</p>{row.bio && <p>{row.bio}</p>}{row.social && <a href={row.social} rel="noreferrer">Red social profesional</a>}</div>}
           <MemberForm row={row} demo={demo} /></details></td></tr>)}
-        {section === 'licencias' && licenseRows.map(row => <tr key={row.id}><th scope="row">{row.type}<small>{members.find(m => m.id === row.instructor_id)?.name}</small></th><td>{licenseStatus(row)}<small>Vence el {dateLabel(row.expires)}</small></td><td><details><summary>Editar</summary><LicenseForm row={row} members={members} demo={demo} /></details></td></tr>)}
+        {section === 'licencias' && licenseRows.map(row => <tr key={row.id}><th scope="row">{row.type}<small>{members.find(m => m.id === row.instructor_id)?.name}</small></th><td><StatusTag status={licenseStatus(row)} /><small>Vence el {dateLabel(row.expires)}</small></td><td><details><summary>Editar</summary><LicenseForm row={row} members={members} demo={demo} /></details></td></tr>)}
         {section === 'contenido' && items.map(row => <tr key={row.id}><th scope="row">{row.title}</th><td>{row.category}</td><td><details><summary>Editar</summary><ContentForm row={row} demo={demo} /></details></td></tr>)}
         {!(people ? memberRows.length : section === 'licencias' ? licenseRows.length : items.length) && <tr><td colSpan={3}>No se encontraron registros.</td></tr>}
       </tbody></table></div>
