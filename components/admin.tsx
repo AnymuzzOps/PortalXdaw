@@ -1,9 +1,11 @@
 import Link from 'next/link'
-import { ArrowUpRight, Search } from 'lucide-react'
+import { ArrowUpRight, Search, Users, ShieldCheck, FolderOpen, KeyRound, Globe, Wallet } from 'lucide-react'
 import { deleteContent, manageContent, manageLicense, manageProfile } from '../app/actions'
 import { dateLabel, licenseStatus, type License } from '../lib/demo'
 import { Heading } from './shell'
 import { StatusTag, type Resource } from './portal'
+
+const sectionIcons = { instructores: Users, licencias: ShieldCheck, contenido: FolderOpen, permisos: KeyRound, directorio: Globe, pagos: Wallet }
 
 export const sections = [
   ['instructores', 'Instructores', 'Aprobación, estado de cuenta y edición básica.'],
@@ -71,7 +73,10 @@ export function Admin({ base, section, members, licenses, resources, search, fil
   return <><Heading title={title?.[1] || 'Administración'} description={title?.[2] || 'Gestiona el portal de instructores XDAW.'} />
     <nav className="tabs" aria-label="Administración"><Link href={base + '/admin'} aria-current={!section ? 'page' : undefined}>Resumen</Link>{sections.map(([slug,label]) => <Link key={slug} href={base + '/admin/' + slug} aria-current={section === slug ? 'page' : undefined}>{label}</Link>)}</nav>
     {demo && <p className="notice">Panel de demostración con registros de ejemplo. Los cambios requieren una sesión administrativa.</p>}
-    {!section ? <div className="library-grid">{sections.map(([slug,label,description]) => <Link className="panel admin-tile" key={slug} href={base + '/admin/' + slug}><h2>{label}</h2><p>{description}</p><ArrowUpRight size={20} /></Link>)}</div> : section === 'pagos' ? <p className="panel empty">No hay operaciones de pago configuradas.</p> : <>
+    {!section ? <div className="library-grid">{sections.map(([slug,label,description]) => {
+      const Icon = sectionIcons[slug]
+      return <Link className="panel admin-tile" key={slug} href={base + '/admin/' + slug}><div className="card-top"><span className="iconbox"><Icon /></span><ArrowUpRight size={20} /></div><h2>{label}</h2><p>{description}</p></Link>
+    })}</div> : section === 'pagos' ? <p className="panel empty">No hay operaciones de pago configuradas.</p> : <>
       <form className="filters"><label>Buscar<input name="q" type="search" defaultValue={search} /></label><label>Filtrar<select name="filtro" defaultValue={filter}><option value="">Todos</option><Options values={options} /></select></label><button className="button secondary"><Search size={16} /> Buscar</button></form>
       {section === 'licencias' && <details className="panel form-panel"><summary>Asignar licencia</summary><LicenseForm members={members} demo={demo} /></details>}
       {section === 'contenido' && <details className="panel form-panel"><summary>Subir recurso</summary><ContentForm demo={demo} /></details>}
