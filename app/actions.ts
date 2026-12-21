@@ -70,7 +70,7 @@ export async function saveProfile(form: FormData) {
 }
 
 const adminProfile = z.object({
-  id, revision: id, name: profileFields.shape.name,
+  id, revision: id, level_id: z.coerce.number().int().min(1).max(5), name: profileFields.shape.name,
   role: z.enum(['admin', 'instructor']), status: z.enum(['pending', 'active', 'suspended']),
   publication: z.enum(['private', 'requested', 'published']),
 })
@@ -129,7 +129,7 @@ export async function manageContent(form: FormData) {
     if (error) return result(contentPath, 'No se pudo subir el archivo.')
   }
   if (!path || (!uploaded && previous?.kind !== fields.kind)) return result(contentPath, 'Adjunta un archivo compatible.')
-  const values = { ...fields, path }
+  const values = { ...fields, path, is_exclusive: form.get('is_exclusive') === 'on' }
   const query = id
     ? db.from('resources').update(values).eq('id', id).eq('path', previous!.path)
     : db.from('resources').insert(values)

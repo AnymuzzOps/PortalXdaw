@@ -278,3 +278,12 @@ html { scroll-padding-top:82px; }
 .shell a:has(> .nav-pending) { position:relative; }
 .nav-pending { position:absolute; inset:auto 12% 0; height:2px; background:var(--orange); pointer-events:none; }
 html:has(.shell) { scrollbar-gutter:stable; }
+
+.intake,.levels { margin-bottom:20px; }
+.intake fieldset { align-items:end; }
+.intake .table-wrap { max-height:45vh; }
+.levels .table-wrap { margin-block:16px; }
+.levels td { vertical-align:middle; }
+.levels td:first-child { min-width:230px; }
+.levels td:not(:first-child) { text-align:center; }
+.levels textarea { margin-top:6px; }

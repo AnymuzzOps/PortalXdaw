@@ -10,6 +10,6 @@ export default defineConfig({
   webServer: {
     command: 'npm run start -- --hostname 127.0.0.1 --port 4181',
     url: baseURL + '/acceso',
-    env: { NEXT_PUBLIC_SUPABASE_URL: 'http://127.0.0.1:4182', NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'test' },
+    env: { NEXT_PUBLIC_SUPABASE_URL: 'http://127.0.0.1:4182', NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'test', SUPABASE_SECRET_KEY: 'server-fixture-key' },
   },
 })

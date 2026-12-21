@@ -8,6 +8,15 @@ let status = 'active'
 let invalid = false
 let resourceError = false
 let calls: string[] = []
+let videos = true
+let created: string[] = []
+const pending = { id: '12000000-0000-4000-8000-000000000001', revision: '12000000-0000-4000-8000-000000000002',
+  name: 'Ana', email: 'ana@example.org', status: 'pending', publication: 'private', role: 'instructor', level_id: 1 }
+let member = { ...pending }
+const levels = Array.from({ length: 5 }, (_, i) => ({
+  id: i+1, name: 'Nivel ' + (i+1), description: '', revision: '12000000-0000-4000-8000-000000000000',
+  videos: true, documents: true, exclusives: false,
+}))
 const auth = createServer((req, res) => {
   const path = req.url?.split('?')[0] || ''
   calls.push(path)
@@ -16,7 +25,43 @@ const auth = createServer((req, res) => {
     user, access_token: 'new.jwt.test', refresh_token: 'renewed', expires_in: 3600, token_type: 'bearer',
   }))
   if (path === '/auth/v1/user' && !invalid) return res.end(JSON.stringify(user))
-  if (path === '/rest/v1/profiles') return res.end(JSON.stringify([{ ...user, name: 'Prueba', role, status, specialties: '' }]))
+  if (path === '/rest/v1/instructor_levels') return res.end(JSON.stringify(levels))
+  if (path === '/rest/v1/rpc/admin_members') return res.end(JSON.stringify([member]))
+  if (path === '/rest/v1/profiles' && req.method === 'PATCH') {
+    let body = ''
+    req.on('data', chunk => { body += chunk })
+    req.on('end', () => {
+      if (!req.url?.includes('revision=eq.' + member.revision) || !req.url.includes('id=eq.' + member.id)) {
+        res.statusCode = 409
+        return res.end('{}')
+      }
+      member = { ...member, ...JSON.parse(body), revision: crypto.randomUUID() }
+      res.end(JSON.stringify({ id: member.id }))
+    })
+    return
+  }
+  if (path === '/rest/v1/rpc/existing_instructor_emails') return res.end('[{"email":"existing@example.org"}]')
+  if (path === '/auth/v1/admin/users') {
+    let body = ''
+    req.on('data', chunk => { body += chunk })
+    req.on('end', () => {
+      const data = JSON.parse(body)
+      if (req.headers.apikey !== 'server-fixture-key' || data.password || data.app_metadata.xdaw_level !== 2) {
+        res.statusCode = 400
+        return res.end('{}')
+      }
+      created.push(data.email)
+      res.end(JSON.stringify({ id: 'created', email: data.email }))
+    })
+    return
+  }
+  if (path === '/rest/v1/profiles' && req.url?.includes('eq.created')) {
+    return res.end('{"role":"instructor","status":"pending","level_id":2}')
+  }
+  if (path === '/rest/v1/profiles') return res.end(JSON.stringify([{ ...user, name: 'Prueba', role, status, specialties: '', level: { name: 'Nivel 1', videos, documents: true, exclusives: false } }]))
+  if (path === '/rest/v1/resources' && req.url?.includes('id=eq.')) {
+    return res.end('[{"path":"protected.mp4","kind":"video","is_exclusive":false}]')
+  }
   if (path === '/rest/v1/resources' && !resourceError) {
     setTimeout(() => res.end('[]'), 600)
     return
@@ -37,6 +82,9 @@ test.beforeEach(async ({ context, baseURL }) => {
   status = 'active'
   invalid = resourceError = false
   calls = []
+  created = []
+  member = { ...pending }
+  videos = true
   const session = { access_token: 'a.b.c', refresh_token: 'test', expires_at: Date.now() / 1000 + 3600, user }
   await context.addCookies([{ url: baseURL!, name: 'sb-127-auth-token',
     value: 'base64-' + Buffer.from(JSON.stringify(session)).toString('base64url') }])
@@ -93,4 +141,88 @@ test('renueva la sesión y vuelve a verificar la identidad en una subsección', 
   const cookie = (await context.cookies()).find(item => item.name === 'sb-127-auth-token')
   expect(cookie?.value).toBeTruthy()
   expect(cookie?.value).not.toBe(value)
+})
+
+test('alta y CSV solo crean perfiles revisados y confirmados', async ({ page }) => {
+  role = 'admin'
+  await page.setViewportSize({ width: 375, height: 800 })
+  await page.goto('/portal/admin/instructores')
+  await page.locator('.intake summary').click()
+  const form = page.locator('.intake')
+  await form.getByLabel('Nombre', { exact: true }).fill('Instructora')
+  await form.getByLabel('Correo', { exact: true }).fill('existing@example.org')
+  await form.getByRole('button', { name: 'Revisar alta' }).click()
+  await expect(form.getByText(/Cuenta existente/)).toBeVisible()
+  await expect(form.getByRole('checkbox')).toHaveCount(0)
+  const records = Array.from({ length: 80 }, (_, i) => 'Nombre,user' + i + '@example.org,2')
+  await form.locator('input[type=file]').setInputFiles({
+    name: 'lista.csv', mimeType: 'text/csv', buffer: Buffer.from('nombre,correo,nivel\n' + records.join('\n')),
+  })
+  await form.getByRole('button', { name: 'Validar CSV' }).click()
+  await expect(form.getByText('Válida', { exact: true })).toHaveCount(80)
+  expect(created).toHaveLength(0)
+  await form.getByRole('checkbox').check()
+  await form.getByRole('button', { name: 'Crear 80 instructores' }).click()
+  await expect(form.getByText('Creada', { exact: true })).toHaveCount(80, { timeout: 20000 })
+  expect(new Set(created).size).toBe(80)
+  expect(await page.content()).not.toContain('server-fixture-key')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
+})
+
+test('perfil, permisos de biblioteca y protección de la ruta del archivo', async ({ page }) => {
+  videos = false
+  await page.goto('/portal/perfil')
+  await expect(page.locator('.directory-card')).toContainText('Nivel 1')
+  await page.locator('.sidebar').getByText('Videos').click()
+  await expect(page.getByText('Tu nivel no incluye acceso', { exact: false })).toBeVisible()
+  expect(calls).not.toContain('/rest/v1/resources')
+  const response = await page.request.get('/media/10000000-0000-4000-8000-000000000001')
+  expect(response.status()).toBe(404)
+  expect(calls.some(path => path.startsWith('/storage/'))).toBe(false)
+})
+
+test('matriz de cinco niveles requiere confirmación', async ({ page }) => {
+  role = 'admin'
+  await page.goto('/portal/admin/permisos')
+  await expect(page.locator('.levels tbody tr')).toHaveCount(5)
+  await expect(page.locator('.levels tbody input[type=checkbox]')).toHaveCount(15)
+  await page.getByRole('button', { name: 'Guardar niveles y permisos' }).click()
+  expect(calls).not.toContain('/rest/v1/rpc/save_instructor_levels')
+})
+
+test('aprobar, modificar nivel y suspender conserva el rol y exige confirmación', async ({ page }) => {
+  role = 'admin'
+  await page.goto('/portal/admin/instructores')
+  const row = page.getByRole('row').filter({ hasText: pending.email })
+  await row.locator('summary').click()
+  await row.getByRole('combobox', { name: 'Estado' }).selectOption('active')
+  await row.getByLabel('Nivel de instructor').selectOption('3')
+  await row.getByRole('button', { name: 'Guardar cuenta' }).click()
+  expect(member).toEqual(pending)
+  await row.getByRole('checkbox').check()
+  await row.getByRole('button', { name: 'Guardar cuenta' }).click()
+  await expect(row.locator('.tag')).toHaveText('Activa')
+  expect(member).toMatchObject({ role: 'instructor', status: 'active', level_id: 3 })
+  if (!await row.getByRole('checkbox').isVisible()) await row.locator('summary').click()
+  await row.getByRole('combobox', { name: 'Estado' }).selectOption('suspended')
+  await row.getByLabel('Nivel de instructor').selectOption('4')
+  await row.getByRole('checkbox').check()
+  await row.getByRole('button', { name: 'Guardar cuenta' }).click()
+  await expect(row.locator('.tag')).toHaveText('Suspendida')
+  expect(member).toMatchObject({ role: 'instructor', status: 'suspended', level_id: 4 })
+})
+
+test('un administrador degradado no puede usar el alta que dejó abierta', async ({ page }) => {
+  role = 'admin'
+  await page.goto('/portal/admin/instructores')
+  await page.locator('.intake summary').click()
+  const form = page.locator('.intake')
+  await form.getByLabel('Nombre', { exact: true }).fill('Nueva cuenta')
+  await form.getByLabel('Correo', { exact: true }).fill('new@example.org')
+  await form.getByRole('button', { name: 'Revisar alta' }).click()
+  await form.getByRole('checkbox').check()
+  role = 'instructor'
+  await form.getByRole('button', { name: 'Crear 1 instructor' }).click()
+  await expect(page).toHaveURL(/\/denegado$/)
+  expect(calls).not.toContain('/auth/v1/admin/users')
 })
