@@ -1,3 +1,4 @@
+import { permits } from '../../../lib/levels'
 import { preload } from 'react-dom'
 import { notFound } from 'next/navigation'
 import { Access, type AccessMode } from '../../../components/access'
@@ -34,19 +35,28 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const session = demo ? null : await requireAccount(page === 'admin', !page || page === 'licencias')
   const profile = session?.profile || demoProfile
   const db = session?.db
-  const [licenseResult, resourceResult, memberResult] = await Promise.all([
+  const kind = page === 'videos' ? 'video' : page === 'documentos' ? 'document' : null
+  if (session && kind && !permits(profile, kind)) {
+    return <section className="panel form-panel"><h1>{kind === 'video' ? 'Biblioteca audiovisual' : 'Biblioteca documental'}</h1>
+      <p role="status">Tu nivel no incluye acceso a esta sección.</p></section>
+  }
+  const [licenseResult, resourceResult, memberResult, levelResult] = await Promise.all([
     db && section === 'licencias'
       ? db.from('licenses').select('*').order('expires', { ascending: false })
       : session?.licenseResult,
     db && (page === 'videos' || page === 'documentos' || section === 'contenido') ?
-      db.from('resources').select('id,kind,title,category,description,audience').order('title') : null,
+      db.from('resources').select('id,kind,title,category,description,audience,is_exclusive').order('title') : null,
     db && section && ['instructores','licencias','directorio','permisos'].includes(section) ?
-      db.from('profiles').select('id,revision,name,role,status,publication,city,region,specialties,venue,bio,photo,social').order('name') : null,
+      (section === 'instructores' ? db.rpc('admin_members') :
+        db.from('profiles').select('id,revision,name,role,status,publication,level_id,city,region,specialties,venue,bio,photo,social').order('name')) : null,
+    db && section && ['instructores','permisos','directorio'].includes(section) ?
+      db.from('instructor_levels').select('*').order('id') : null,
   ])
   // A failed request is not an empty library or an account without a license.
-  if (licenseResult?.error || resourceResult?.error || memberResult?.error) return <QueryError />
+  if (licenseResult?.error || resourceResult?.error || memberResult?.error || levelResult?.error || (levelResult && levelResult.data?.length !== 5)) return <QueryError />
   const licenses = demo ? demoLicenses.map(license => ({ ...license, instructor_id: 'demo' })) : licenseResult?.data || []
-  const resources = demo ? demoResources : resourceResult?.data || []
+  const resources = demo ? demoResources : (resourceResult?.data || []).filter(item =>
+    (!kind || item.kind === kind) && permits(profile, item.kind, item.is_exclusive))
   const members: Member[] = demo ? demoMembers : memberResult?.data || []
   return <>
     {param('mensaje') && <p role="status" className="notice">{param('mensaje')}</p>}
@@ -54,6 +64,6 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     {page === 'perfil' && <ProfilePage profile={profile} demo={demo} email={session?.user.email} />}
     {(page === 'videos' || page === 'documentos') && <Library resources={resources} kind={page === 'videos' ? 'video' : 'document'} search={param('q')} category={param('categoria')} selected={param('recurso')} demo={demo} />}
     {page === 'licencias' && <Licenses licenses={licenses} />}
-    {page === 'admin' && <Admin base={base} section={section} members={members} licenses={licenses} resources={resources} search={param('q')} filter={param('filtro')} />}
+    {page === 'admin' && <Admin levels={levelResult?.data || []} base={base} section={section} members={members} licenses={licenses} resources={resources} search={param('q')} filter={param('filtro')} />}
   </>
 }

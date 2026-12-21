@@ -7,7 +7,7 @@ import { saveProfile } from '../app/actions'
 import { Heading } from './shell'
 
 export type Resource = { id: string; kind: string; title: string; category: string; description: string; image?: string }
-export type Profile = { name: string; status: string; publication: string; phone: string; city: string; region: string; specialties: string; bio: string; venue: string; social: string; photo: string }
+export type Profile = { level?: { name: string; description: string }; name: string; status: string; publication: string; phone: string; city: string; region: string; specialties: string; bio: string; venue: string; social: string; photo: string }
 
 export function StatusTag({ status, children }: { status: string; children?: React.ReactNode }) {
   const tone = status === 'Vigente' ? 'cyan' : ['active', 'published'].includes(status) ? 'success'
@@ -99,6 +99,10 @@ export function ProfilePage({ profile, demo, email }: { profile: Profile; demo: 
       <aside className="panel form-panel directory-card">
         <div className="section-top">Estado en directorio <StatusTag status={profile.publication}>{publication[profile.publication]}</StatusTag></div>
         <Identity profile={profile} />
+        {profile.level && profile.level.name && <div>
+          <span className="tag orange">{profile.level.name}</span>
+          {profile.level.description && <p>{profile.level.description}</p>}
+        </div>}
         {profile.bio && <p>{profile.bio}</p>}
         <Specialties profile={profile} />
       </aside>
