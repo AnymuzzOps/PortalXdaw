@@ -77,6 +77,16 @@ begin
       and u.raw_app_meta_data->>'xdaw_bootstrap'='KLAU'
       and u.email ~ '^[0-9a-f-]{36}@login[.]xdaw[.]invalid$' and u.email_confirmed_at is not null;
   if found and not exists(select from public.profiles where id=candidate.id and username='KLAU' and role='admin') then
+    -- Auth already provisioned the administrator, but the profile still has
+    -- its generated handle. Match the verified Auth UUID, never the name.
+    -- Infinity denies even refreshed sessions until mark_temporary_password
+    -- records the primary administrator's reset time.
+    update public.profiles p
+       set username='KLAU', must_change_password=true, sessions_after='infinity'
+     where p.id=candidate.id and p.username ~ '^XD-[A-F0-9]{16}$'
+       and p.role='admin' and p.status='active';
+    if found then return; end if;
+
     if exists(select from auth.sessions where user_id=candidate.id) then
       raise exception 'KLAU has existing sessions. Verify ownership before repair.';
     end if;

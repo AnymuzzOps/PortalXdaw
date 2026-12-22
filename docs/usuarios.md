@@ -19,7 +19,7 @@ from auth.users u left join public.profiles p on p.id=u.id
 where p.username='KLAU' or u.raw_app_meta_data->>'xdaw_username'='KLAU';
 ```
 
-Si el administrador ya existe con el perfil correcto, 006 lo conserva. Para un alta antigua incompleta, la reparación exige un único UUID con los marcadores administrativos originales, identificador técnico confirmado, ausencia de sesiones y perfil ausente o provisional sin permisos. La cuenta recuperada queda bloqueada hasta que el principal emita una clave nueva. Si aparecen duplicados, no hay coincidencias o los datos son incompatibles, verifica la identidad en Auth antes de continuar. No promociones una coincidencia por nombre.
+Si el administrador ya existe con el perfil correcto, 006 lo conserva. La reparación exige un único UUID con los marcadores administrativos originales de Auth y un identificador técnico confirmado. Si el perfil provisional XD-… ya es administrador activo, conserva su UUID, rol y permisos y bloquea las sesiones anteriores. Si el perfil falta o es un instructor provisional pendiente sin permisos, exige además que no haya sesiones. La cuenta recuperada queda bloqueada hasta que el principal emita una clave nueva. Si aparecen duplicados, no hay coincidencias o los datos son incompatibles, verifica la identidad en Auth antes de continuar. No promociones una coincidencia por nombre.
 
 Después del despliegue entra como principal en Administración → Administradores → KLAU → Revisar → Reiniciar contraseña. Entrega la temporal de forma privada. KLAU debe ingresar su usuario, pulsar Continuar, validar la temporal, elegir una contraseña personal y volver a iniciar sesión.
 
