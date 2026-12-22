@@ -50,6 +50,7 @@ export async function account(includeLicenses = false) {
 export async function requireAccount(admin = false, includeLicenses = false) {
   const session = await account(includeLicenses)
   if (!session) redirect('/acceso')
+  if (session.profile.must_change_password) redirect('/restablecer?mensaje=Debes+cambiar+tu+contraseña+temporal.')
   if (session.profile.status !== 'active' || (admin && session.profile.role !== 'admin')) {
     redirect('/denegado')
   }

@@ -7,7 +7,7 @@ import { saveProfile } from '../app/actions'
 import { Heading } from './shell'
 
 export type Resource = { id: string; kind: string; title: string; category: string; description: string; image?: string }
-export type Profile = { level?: { name: string; description: string }; name: string; status: string; publication: string; phone: string; city: string; region: string; specialties: string; bio: string; venue: string; social: string; social_2?: string; social_3?: string; photo: string }
+export type Profile = { username?: string; level?: { name: string; description: string }; name: string; status: string; publication: string; phone: string; city: string; region: string; specialties: string; bio: string; venue: string; social: string; social_2?: string; social_3?: string; photo: string }
 
 export function StatusTag({ status, children }: { status: string; children?: React.ReactNode }) {
   const tone = status === 'Vigente' ? 'cyan' : ['active', 'published'].includes(status) ? 'success'
@@ -117,7 +117,7 @@ export function ProfilePage({ profile, demo, email }: { profile: Profile; demo: 
         </fieldset>
       </section>
       <section className="panel form-panel"><h2>Contacto privado</h2><p>Información disponible para tu cuenta y la administración.</p>
-        <fieldset disabled={demo} className="fields"><label>Correo de acceso<input value={email || 'Sin correo demostrativo'} readOnly /></label><label>Teléfono<input type="tel" name="phone" defaultValue={profile.phone} maxLength={40} /></label></fieldset>
+        <fieldset disabled={demo} className="fields"> {profile.username && <label>Usuario<input value={profile.username} readOnly /></label>}{!email?.endsWith('@login.xdaw.invalid') && <label>Correo de acceso<input value={email || 'Sin correo demostrativo'} readOnly /></label>}<label>Teléfono<input type="tel" name="phone" defaultValue={profile.phone} maxLength={40} /></label></fieldset>
       </section>
       {demo ? <p className="muted">Perfil de ejemplo. La edición se habilita con una cuenta activa.</p> : <SaveButton>Guardar cambios</SaveButton>}
     </form></div></>

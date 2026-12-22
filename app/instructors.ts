@@ -1,11 +1,11 @@
 'use server'
 
-import { createClient } from '@supabase/supabase-js'
+import { authAdmin } from '../lib/auth-admin'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { z } from 'zod'
 import { requireAccount } from '../lib/db'
-import { instructor, previewCSV, type Instructor, type PreviewRow } from '../lib/instructors'
+import { username, instructor, previewCSV, type Instructor, type PreviewRow } from '../lib/instructors'
 
 type AdminDB = Awaited<ReturnType<typeof requireAccount>>['db']
 
@@ -27,10 +27,11 @@ export async function previewInstructors(form: FormData): Promise<{ rows: Previe
       return { rows: [], error: error instanceof Error ? error.message : 'Archivo inválido.' }
     }
   } else {
-    const input = instructor.safeParse({
+    const input = instructor.extend({ username }).safeParse({
+      username: form.get('username'),
       name: form.get('name'), email: form.get('email'), level_id: Number(form.get('level_id')),
     })
-    if (!input.success) return { rows: [], error: 'Revisa nombre, correo y nivel.' }
+    if (!input.success) return { rows: [], error: 'Revisa nombre, correo, usuario (3–32 caracteres, no reservado) y nivel.' }
     rows = [{ ...input.data, row: 1, error: '' }]
   }
   const found = await duplicates(db, rows.filter(row => !row.error).map(row => row.email))
@@ -48,12 +49,8 @@ export async function createInstructors(batch: Instructor[], confirmed: boolean)
   const emails = input.data.map(row => row.email)
   if (new Set(emails).size !== emails.length) return []
   const found = await duplicates(db, emails)
-  const key = process.env.SUPABASE_SECRET_KEY
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL
-  if (!key || !url || !found) return []
-
-  // Never use this client for profile updates or resource reads. Creation only, no upsert.
-  const auth = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } })
+  const auth = authAdmin()
+  if (!auth || !found) return []
   const results = await Promise.all(input.data.map(async row => {
     if (found.has(row.email)) return 'Cuenta existente. No se modificó.'
     try {

@@ -1,13 +1,16 @@
 import { parse } from 'csv-parse/sync'
 import { z } from 'zod'
 
+export const username = z.string().trim().regex(/^[a-zA-Z0-9][a-zA-Z0-9._-]{2,31}$/)
+  .toUpperCase().refine(value => !['ANYMUZZ','KLAU'].includes(value))
+
 export const instructor = z.strictObject({
   name: z.string().trim().min(2).max(100).regex(/^[^\p{Cc}]+$/u),
   email: z.string().trim().toLowerCase().max(254).pipe(z.email()),
   level_id: z.number().int().min(1).max(5),
 })
 export type Instructor = z.infer<typeof instructor>
-export type PreviewRow = Instructor & { row: number; error: string }
+export type PreviewRow = Instructor & { username?: string; row: number; error: string }
 
 export function previewCSV(text: string): PreviewRow[] {
   if (Buffer.byteLength(text) > 65536 || text.includes('\uFFFD')) throw Error('Usa un CSV UTF-8 de hasta 64 KB.')

@@ -1,6 +1,6 @@
 import { accessFields, type Access, type Level } from '../lib/levels'
 import { LevelMatrix } from './level-matrix'
-import { InstructorImport } from './instructor-import'
+import { InstructorImport, PasswordControl } from './instructor-import'
 import Form from 'next/form'
 import Link from './portal-link'
 import { SaveButton } from './submit'
@@ -20,7 +20,7 @@ export const sections = [
   ['directorio', 'Directorio público', 'Revisión y aprobación de perfiles.'],
   ['pagos', 'Pagos', 'Espacio reservado para la gestión administrativa.'],
 ] as const
-export type Member = Partial<Access> & { level_id?: number; email?: string; id: string; revision?: string; name: string; status: string; role: string; publication: string; city?: string; region?: string; specialties?: string; venue?: string; bio?: string; social?: string; social_2?: string; social_3?: string; photo?: string }
+export type Member = Partial<Access> & { username?: string; level_id?: number; email?: string; id: string; revision?: string; name: string; status: string; role: string; publication: string; city?: string; region?: string; specialties?: string; venue?: string; bio?: string; social?: string; social_2?: string; social_3?: string; photo?: string }
 type AdminLicense = License & { instructor_id: string }
 type AdminResource = Resource & { audience?: string; is_exclusive?: boolean }
 const statuses: Record<string, string> = { pending: 'Pendiente', active: 'Activa', suspended: 'Suspendida', admin: 'Administrador', instructor: 'Instructor', private: 'Privado', requested: 'En revisión', published: 'Publicado', video: 'Video', document: 'Documento', licensed: 'Licencia vigente' }
@@ -77,12 +77,12 @@ function ContentForm({ row, demo }: { row?: AdminResource; demo: boolean }) {
     </fieldset></form>}</>
 }
 
-export function Admin({ levels, base, section, members, licenses, resources, search, filter }: {
-  levels: Level[]; base: string; section?: string; members: Member[]; licenses: AdminLicense[]; resources: AdminResource[]; search: string; filter: string
+export function Admin({ owner, levels, base, section, members, licenses, resources, search, filter }: {
+  owner?: boolean; levels: Level[]; base: string; section?: string; members: Member[]; licenses: AdminLicense[]; resources: AdminResource[]; search: string; filter: string
 }) {
   const demo = base === '/demo'
   const matches = (value: string) => value.toLocaleLowerCase('es').includes(search.toLocaleLowerCase('es'))
-  const memberRows = members.filter(m => matches([m.name,m.email,levels.find(l => l.id === m.level_id)?.name].join(' ')) && (!filter || [m.status,m.role,m.publication].includes(filter)))
+  const memberRows = members.filter(m => matches([m.name,m.username,m.email,levels.find(l => l.id === m.level_id)?.name].join(' ')) && (!filter || [m.status,m.role,m.publication].includes(filter)))
   const licenseRows = licenses.filter(l => matches(l.type + ' ' + (members.find(m => m.id === l.instructor_id)?.name || '')) && (!filter || licenseStatus(l) === filter))
   const items = resources.filter(r => matches(r.title + ' ' + r.category) && (!filter || r.kind === filter))
   const people = ['instructores','permisos','directorio'].includes(section || '')
@@ -97,19 +97,24 @@ export function Admin({ levels, base, section, members, licenses, resources, sea
     })}</div> : section === 'pagos' ? <p className="panel empty">No hay operaciones de pago configuradas.</p> : <>
       {!demo && section === 'instructores' && <InstructorImport configured={Boolean(process.env.SUPABASE_SECRET_KEY)}
         levels={levels.map(({ id, name }) => ({ id, name }))} />}
+      {owner && section === 'instructores' && !members.some(m => m.username === 'KLAU') && <PasswordControl />}
       {!demo && section === 'permisos' && <LevelMatrix levels={levels} key={levels.map(l => l.revision).join()} />}
       <Form action="" className="filters"><label>Buscar<input name="q" type="search" defaultValue={search} /></label><label>Filtrar<select name="filtro" defaultValue={filter}><option value="">Todos</option><Options values={options} /></select></label><button className="button secondary"><Search size={16} /> Buscar</button></Form>
       {section === 'licencias' && <details className="panel form-panel"><summary>Asignar licencia</summary><LicenseForm members={members} demo={demo} /></details>}
       {section === 'contenido' && <details className="panel form-panel"><summary>Subir recurso</summary><ContentForm demo={demo} /></details>}
       <div className="panel table-wrap spaced" tabIndex={0} role="region" aria-label="Resultados administrativos"><table><thead><tr><th scope="col">{people ? 'Instructor' : section === 'licencias' ? 'Licencia' : 'Recurso'}</th><th scope="col">{section === 'permisos' ? 'Rol y permisos de acceso' : 'Estado o categoría'}</th><th scope="col">Acciones</th></tr></thead><tbody>
-        {people && memberRows.map(row => <tr key={row.id}><th scope="row">{row.name}{row.email && <small>{row.email}</small>}
+        {people && memberRows.map(row => <tr key={row.id}><th scope="row">{row.name}{row.username && <small>{row.username}</small>}{row.email && !row.email.endsWith('@login.xdaw.invalid') && <small>{row.email}</small>}
           <small>{levels.find(l => l.id === row.level_id)?.name}</small></th><td>{section === 'permisos' ? <>{statuses[row.role]}
           {row.role === 'instructor' && !demo && <small>{accessFields.filter(([key]) => row[key]).map(([, label]) => label).join(' · ') || 'Sin permisos'}</small>}</> : section === 'directorio'
           ? <StatusTag status={row.publication}>{statuses[row.publication]}</StatusTag>
           : <StatusTag status={row.status}>{statuses[row.status]}</StatusTag>}</td><td><details><summary>Revisar</summary>
           {section === 'directorio' && <div className="directory-review">{row.photo && <a href={row.photo} rel="noreferrer">Ver fotografía</a>}<p>{[row.city,row.region,row.specialties,row.venue].filter(Boolean).join(' · ')}</p>{row.bio && <p>{row.bio}</p>}{[row.social, row.social_2, row.social_3].map((link, index) => link &&
             <p key={index}><a href={link} rel="noreferrer">Red social {index + 1} · {link}</a></p>)}</div>}
-          <MemberForm section={section} key={row.revision} levels={levels} row={row} demo={demo} /></details></td></tr>)}
+          <MemberForm section={section} key={row.revision} levels={levels} row={row} demo={demo} />
+          {!demo && section === 'instructores' && row.revision && row.username !== 'ANYMUZZ' &&
+            (row.role === 'instructor' || (owner && row.username === 'KLAU')) &&
+            <PasswordControl target={{ id: row.id, revision: row.revision }} />}
+          </details></td></tr>)}
         {section === 'licencias' && licenseRows.map(row => <tr key={row.id}><th scope="row">{row.type}<small>{members.find(m => m.id === row.instructor_id)?.name}</small></th><td><StatusTag status={licenseStatus(row)} /><small>Vence el {dateLabel(row.expires)}</small></td><td><details><summary>Editar</summary><LicenseForm row={row} members={members} demo={demo} /></details></td></tr>)}
         {section === 'contenido' && items.map(row => <tr key={row.id}><th scope="row">{row.title}</th><td>{row.category}{row.is_exclusive && <small>Exclusivo</small>}</td><td><details><summary>Editar</summary><ContentForm row={row} demo={demo} /></details></td></tr>)}
         {!(people ? memberRows.length : section === 'licencias' ? licenseRows.length : items.length) && <tr><td colSpan={3}>No se encontraron registros.</td></tr>}
