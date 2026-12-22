@@ -2,16 +2,21 @@ export type Level = {
   id: number
   name: string
   description: string
-  videos: boolean
-  documents: boolean
-  exclusives: boolean
   revision: string
 }
 
-// RLS separately enforces the audience and license checks on every read.
-export function permits(profile: { role: string; level?: Level }, kind: string, exclusive = false) {
+export const accessFields = [
+  ['can_video', 'Videos'],
+  ['can_document', 'Documentos'],
+  ['can_exclusive', 'Recursos exclusivos'],
+] as const
+
+export type Access = Record<typeof accessFields[number][0], boolean>
+
+// The resource query also enforces audience and license via RLS.
+export function permits(profile: { role: string; status: string } & Partial<Access>, kind: string, exclusive = false) {
+  if (profile.status !== 'active') return false
   if (profile.role === 'admin') return true
-  const level = profile.level
-  if (!level || (exclusive && !level.exclusives)) return false
-  return kind === 'video' ? level.videos : kind === 'document' && level.documents
+  if (profile.role !== 'instructor' || (exclusive && profile.can_exclusive !== true)) return false
+  return kind === 'video' ? profile.can_video === true : kind === 'document' && profile.can_document === true
 }

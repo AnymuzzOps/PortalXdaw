@@ -75,7 +75,6 @@ export async function createInstructors(batch: Instructor[], confirmed: boolean)
 const entry = z.object({
   id: z.number().int().min(1).max(5), revision: z.uuid(),
   name: z.string().trim().min(1).max(60), description: z.string().trim().max(300),
-  videos: z.boolean(), documents: z.boolean(), exclusives: z.boolean(),
 })
 
 export async function saveLevels(form: FormData) {
@@ -83,8 +82,7 @@ export async function saveLevels(form: FormData) {
   const path = '/portal/admin/permisos'
   const entries = z.array(entry).length(5).safeParse([1,2,3,4,5].map(id => {
     const field = (key: string) => form.get(id + '-' + key)
-    return { id, revision: field('revision'), name: field('name'), description: field('description'),
-      videos: field('videos') === 'on', documents: field('documents') === 'on', exclusives: field('exclusives') === 'on' }
+    return { id, revision: field('revision'), name: field('name'), description: field('description') }
   }))
   if (form.get('confirm') !== 'on' || !entries.success ||
       new Set(entries.data.map(row => row.name.toLowerCase())).size !== 5) {
@@ -93,5 +91,5 @@ export async function saveLevels(form: FormData) {
   const { error } = await db.rpc('save_instructor_levels', { entries: entries.data })
   if (error) redirect(path + '?mensaje=No+se+guardaron+los+cambios.+Recarga+y+revisa+los+niveles.')
   revalidatePath('/portal', 'layout')
-  redirect(path + '?mensaje=Niveles+y+permisos+actualizados.')
+  redirect(path + '?mensaje=Niveles+actualizados.')
 }

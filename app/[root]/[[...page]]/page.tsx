@@ -38,7 +38,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const kind = page === 'videos' ? 'video' : page === 'documentos' ? 'document' : null
   if (session && kind && !permits(profile, kind)) {
     return <section className="panel form-panel"><h1>{kind === 'video' ? 'Biblioteca audiovisual' : 'Biblioteca documental'}</h1>
-      <p role="status">Tu nivel no incluye acceso a esta sección.</p></section>
+      <p role="status">Tu cuenta no tiene acceso a esta sección.</p></section>
   }
   const [licenseResult, resourceResult, memberResult, levelResult] = await Promise.all([
     db && section === 'licencias'
@@ -47,10 +47,10 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     db && (page === 'videos' || page === 'documentos' || section === 'contenido') ?
       db.from('resources').select('id,kind,title,category,description,audience,is_exclusive').order('title') : null,
     db && section && ['instructores','licencias','directorio','permisos'].includes(section) ?
-      (section === 'instructores' ? db.rpc('admin_members') :
+      (['instructores','permisos'].includes(section) ? db.rpc('admin_members_with_access') :
         db.from('profiles').select('id,revision,name,role,status,publication,level_id,city,region,specialties,venue,bio,photo,social').order('name')) : null,
     db && section && ['instructores','permisos','directorio'].includes(section) ?
-      db.from('instructor_levels').select('*').order('id') : null,
+      db.from('instructor_levels').select('id,name,description,revision').order('id') : null,
   ])
   // A failed request is not an empty library or an account without a license.
   if (licenseResult?.error || resourceResult?.error || memberResult?.error || levelResult?.error || (levelResult && levelResult.data?.length !== 5)) return <QueryError />
