@@ -67,7 +67,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     {param('mensaje') && <p role="status" className="notice">{param('mensaje')}</p>}
     {!page && <Dashboard profile={profile} license={currentLicense(licenses)} base={base} />}
     {page === 'estadisticas' && session && <Statistics session={session} />}
-    {page === 'reservas' && session && <Reservations session={session} param={param} />}
+    {page === 'reservas' && session && <Reservations session={session} param={key => typeof query[key] === 'string' ? query[key].slice(0,254) : ''} />}
     {page === 'clases' && session && <Classes session={session} param={param} />}
     {page === 'perfil' && <ProfilePage profile={profile} demo={demo} email={session?.user.email} />}
     {(page === 'videos' || page === 'documentos') && <Library resources={resources} kind={page === 'videos' ? 'video' : 'document'} search={param('q')} category={param('categoria')} selected={param('recurso')} demo={demo} />}

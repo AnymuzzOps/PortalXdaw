@@ -3,6 +3,7 @@
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
+import { reservationFilters } from '../lib/reservation-filters'
 import { requireAccount } from '../lib/db'
 
 const path = '/portal/reservas'
@@ -14,11 +15,7 @@ const action = z.object({
 export async function manageReservation(form: FormData) {
   const { db } = await requireAccount()
   const input = action.safeParse(Object.fromEntries(form))
-  const params = new URLSearchParams()
-  const filter = form.get('estado')
-  if (typeof filter === 'string' && ['pending','confirmed','cancelled'].includes(filter)) params.set('estado', filter)
-  const occurrence = z.uuid().safeParse(form.get('clase'))
-  if (occurrence.success) params.set('clase', occurrence.data)
+  const params = reservationFilters(key => form.get(key))
   function finish(message: string): never {
     params.set('mensaje',message)
     redirect(path + '?' + params)
