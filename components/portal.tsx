@@ -106,6 +106,7 @@ export function ProfilePage({ profile, demo, email }: { profile: Profile; demo: 
         </div>}
         {profile.bio && <p>{profile.bio}</p>}
         <Specialties profile={profile} />
+        {!demo && <Link className="button secondary" href="/restablecer">Cambiar mi contraseña</Link>}
       </aside>
     <form action={demo ? undefined : saveProfile} className="stack">
       <section className="panel form-panel"><div className="section-top"><h2>Datos para el directorio</h2></div>

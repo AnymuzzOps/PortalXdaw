@@ -24,7 +24,7 @@ test('las rutas de demostración no conceden una sesión', async ({ page, reques
   await expect(page.getByRole('heading', { name: 'Administración', exact: true })).toBeVisible()
   await page.goto('/portal/admin')
   await expect(page).toHaveURL(/\/acceso$/)
-  await expect(page.getByRole('button', { name: 'Ingresar' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Continuar' })).toBeDisabled()
   expect((await request.get('/media/10000000-0000-4000-8000-000000000000')).status()).toBe(404)
   expect((await request.get('/api/directorio')).status()).toBe(503)
 })

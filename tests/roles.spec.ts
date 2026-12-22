@@ -5,6 +5,7 @@ import { once } from 'node:events'
 const user = { id: 'test-user', email: 'portal@example.test' }
 let forced = false
 let owner = false
+let partial = false
 let loginEmail = ''
 let issued = ''
 let role = 'instructor'
@@ -55,6 +56,13 @@ const auth = createServer((req, res) => {
       res.end(JSON.stringify(visible && (profile_id === null || profile_id === publicId) ? [row] : []))
     })
     return
+  }
+  if (path === '/rest/v1/rpc/provision_state') {
+    if (req.headers.apikey !== 'server-fixture-key') return res.writeHead(403).end('{}')
+    if (partial) return res.end('[{"account_id":"unlinked","username":null}]')
+    return res.end(JSON.stringify(issued ? [{ account_id: 'created', username: issued,
+      role: issued === 'MARIA' ? 'admin' : 'instructor', status: issued === 'MARIA' ? 'active' : 'pending',
+      level_id: issued === 'MARIA' ? 1 : 2, must_change_password: true }] : []))
   }
   if (path === '/rest/v1/rpc/portal_login') {
     let body = ''
@@ -119,7 +127,7 @@ const auth = createServer((req, res) => {
       issued = data.app_metadata.xdaw_username || ''
       if (req.headers.apikey !== 'server-fixture-key' ||
           (issued ? !(data.password?.length >= 24 && data.email_confirm) : data.password) ||
-          (issued === 'KLAU' ? !data.email.endsWith('@login.xdaw.invalid') : data.app_metadata.xdaw_level !== 2)) {
+          (issued === 'MARIA' ? (!data.email.endsWith('@login.xdaw.invalid') || data.app_metadata.xdaw_role !== 'admin' || data.app_metadata.xdaw_creator !== user.id) : data.app_metadata.xdaw_level !== 2)) {
         res.statusCode = 400
         return res.end('{}')
       }
@@ -129,7 +137,6 @@ const auth = createServer((req, res) => {
     return
   }
   if (path === '/rest/v1/profiles' && req.url?.includes('eq.created')) {
-    if (issued === 'KLAU') return res.end('{"username":"KLAU","role":"admin","status":"active","level_id":1,"must_change_password":true}')
     return res.end(JSON.stringify({ username: issued, role: 'instructor', status: 'pending', level_id: 2, must_change_password: !!issued }))
   }
   if (path === '/rest/v1/profiles' && req.url?.includes('eq.' + pending.id)) return res.end(JSON.stringify(member))
@@ -153,7 +160,7 @@ test.beforeAll(async () => {
 test.afterAll(() => { auth.close() })
 
 test.beforeEach(async ({ context, baseURL }) => {
-  forced = owner = false
+  partial = forced = owner = false
   issued = loginEmail = ''
   savedProfile = null
   visible = true
@@ -423,7 +430,13 @@ test('ANYMUZZ se resuelve en el servidor sin pedir correo', async ({ page, conte
   await context.clearCookies()
   await page.goto('/acceso')
   await expect(page.locator('input[type=email]')).toHaveCount(0)
+  await expect(page.locator('input[type=password]')).toHaveCount(0)
+  await page.getByLabel('Usuario').fill('otra')
+  await page.getByRole('button', { name: 'Continuar' }).click()
+  expect(calls).not.toContain('/rest/v1/rpc/portal_login')
+  await page.getByText('Cambiar usuario').click()
   await page.getByLabel('Usuario').fill('anymuzz')
+  await page.getByRole('button', { name: 'Continuar' }).click()
   await page.getByLabel('Contraseña').fill('clave-de-prueba')
   await page.getByRole('button', { name: 'Ingresar' }).click()
   await expect(page).toHaveURL(/\/portal$/)
@@ -444,18 +457,71 @@ test('contraseña temporal impide acceder incluso como admin hasta cambiarla', a
   expect(forced).toBe(false)
 })
 
-test('solo ANYMUZZ ve el alta de KLAU y genera una temporal sin correo personal', async ({ page }) => {
+test('alta de administradores solo para el principal y con temporal de una vista', async ({ page }) => {
   role = 'admin'
-  await page.goto('/portal/admin/instructores')
-  const create = page.getByText('Crear administrador KLAU')
-  await expect(create).toHaveCount(0)
+  await page.goto('/portal/admin/administradores')
+  const open = page.getByText('Nuevo administrador')
+  await expect(open).toHaveCount(0)
   owner = true
   await page.reload()
+  await open.click()
+  await page.getByLabel('Nombre', { exact: true }).fill('María')
+  await page.getByLabel('Usuario', { exact: true }).fill('Maria')
   page.once('dialog', d => d.accept())
-  await create.click()
+  await page.getByRole('button', { name: 'Crear administrador' }).click()
   await expect(page.getByLabel('Contraseña temporal')).toHaveValue(/^.{36}$/)
-  expect(issued).toBe('KLAU')
+  expect(issued).toBe('MARIA')
   expect(created[0]).toMatch(/@login.xdaw.invalid$/)
+  await page.getByText('Cerrar y ocultar').click()
+  await expect(page.getByLabel('Contraseña temporal')).toHaveCount(0)
+})
+
+test('no duplica KLAU ni un alta parcial y revalida al principal', async ({ page }) => {
+  role = 'admin'
+  owner = true
+  await page.goto('/portal/admin/administradores')
+  await page.getByText('Nuevo administrador').click()
+  await page.getByLabel('Nombre', { exact: true }).fill('Klaudio')
+  const handle = page.getByLabel('Usuario', { exact: true })
+  const submit = page.getByRole('button', { name: 'Crear administrador' })
+  page.on('dialog', d => d.accept())
+  await handle.fill('klau')
+  await submit.click()
+  await expect(page.getByRole('main').getByRole('alert')).toContainText('reservados')
+  partial = true
+  await handle.fill('Maria')
+  await submit.click()
+  await expect(page.getByRole('main').getByRole('alert')).toContainText('incompleta')
+  partial = owner = false
+  await submit.click()
+  await expect(page.getByRole('main').getByRole('alert')).toContainText('no disponible')
+  expect(calls).not.toContain('/auth/v1/admin/users')
+})
+
+test('ANYMUZZ reinicia KLAU sin crear otra cuenta', async ({ page }) => {
+  role = 'admin'
+  owner = true
+  member = { ...pending, name: 'Klaudio', username: 'KLAU', role: 'admin', status: 'active' }
+  await page.goto('/portal/admin/administradores')
+  await page.getByText('Revisar').click()
+  page.on('dialog', d => d.accept())
+  const reset = page.getByText('Reiniciar contraseña')
+  owner = false
+  await reset.click()
+  await expect(page.getByRole('main').getByRole('alert')).toContainText('no disponible')
+  expect(member.must_change_password).toBe(false)
+  owner = true
+  await reset.click()
+  await expect(page.getByLabel('Contraseña temporal')).toHaveValue(/^.{36}$/)
+  expect(member.must_change_password).toBe(true)
+  expect(created).toHaveLength(0)
+})
+
+test('una sesión no verificada no permite establecer una contraseña', async ({ page, context }) => {
+  await context.clearCookies()
+  await page.goto('/restablecer')
+  await expect(page.getByLabel('Contraseña')).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Cambiar contraseña' })).toBeDisabled()
 })
 
 test('reiniciar exige confirmación y conserva el nivel y los permisos', async ({ page }) => {
@@ -467,4 +533,16 @@ test('reiniciar exige confirmación y conserva el nivel y los permisos', async (
   await row.getByText('Reiniciar contraseña').click()
   await expect(row.getByLabel('Contraseña temporal')).toHaveValue(/^.{36}$/)
   expect(member).toMatchObject({ must_change_password: true, level_id: 1, can_video: true })
+})
+
+test('cambiar la propia contraseña utiliza la sesión sin usar Auth Admin', async ({ page }) => {
+  role = 'admin'
+  owner = true
+  await page.goto('/portal/perfil')
+  await page.getByText('Cambiar mi contraseña').click()
+  await page.getByLabel('Contraseña').fill('personal-de-prueba')
+  await page.getByRole('button', { name: 'Cambiar contraseña' }).click()
+  await expect(page).toHaveURL(/\/acceso\?mensaje=/)
+  expect(calls).toContain('/auth/v1/logout')
+  expect(calls.some(call => call.startsWith('/auth/v1/admin'))).toBe(false)
 })
