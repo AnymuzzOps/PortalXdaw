@@ -16,10 +16,42 @@ let member = { ...pending }
 const levels = Array.from({ length: 5 }, (_, i) => ({
   id: i+1, name: 'Nivel ' + (i+1), description: '', revision: '12000000-0000-4000-8000-000000000000',
 }))
+const publicId = '78000000-0000-4000-8000-000000000001'
+let visible = true
+let directoryError = false
+let directoryAuthorization = ''
+let savedProfile: Record<string, unknown> | null = null
 const auth = createServer((req, res) => {
   const path = req.url?.split('?')[0] || ''
   calls.push(path)
   res.setHeader('Content-Type', 'application/json')
+  if (path === '/rest/v1/rpc/update_my_profile') {
+    let body = ''
+    req.on('data', chunk => { body += chunk })
+    req.on('end', () => {
+      savedProfile = JSON.parse(body)
+      res.writeHead(204).end()
+    })
+    return
+  }
+  if (path === '/rest/v1/rpc/public_directory') {
+    directoryAuthorization = req.headers.authorization || ''
+    let body = ''
+    req.on('data', chunk => { body += chunk })
+    req.on('end', () => {
+      const { profile_id } = JSON.parse(body)
+      if (directoryError) {
+        res.statusCode = 400
+        return res.end('{"message":"internal failure"}')
+      }
+      const row = { public_id: publicId, name: 'Ana', city: 'Santiago', region: 'RM', bio: 'Dance',
+        venue: 'Centro', specialties: 'Exotic', photo: 'bad', social: 'https://example.org/ana',
+        socials: ['https://example.org/ana', 'javascript:invalid', 'https://user:pass@example.org'],
+        id: user.id, email: user.email, phone: 'private', role, can_video: true }
+      res.end(JSON.stringify(visible && (profile_id === null || profile_id === publicId) ? [row] : []))
+    })
+    return
+  }
   if (path === '/auth/v1/token') return res.end(JSON.stringify({
     user, access_token: 'new.jwt.test', refresh_token: 'renewed', expires_in: 3600, token_type: 'bearer',
   }))
@@ -77,6 +109,9 @@ test.beforeAll(async () => {
 test.afterAll(() => { auth.close() })
 
 test.beforeEach(async ({ context, baseURL }) => {
+  savedProfile = null
+  visible = true
+  directoryError = false
   role = 'instructor'
   status = 'active'
   invalid = resourceError = false
@@ -262,4 +297,71 @@ test('asigna y revoca accesos sin modificar el nivel desde ambas secciones', asy
       level_id: 1, role: 'instructor', can_video: false, can_document: grant, can_exclusive: grant,
     })
   }
+})
+
+test('directorio público usa solo la clave pública y descarta campos privados', async ({ page }) => {
+  role = 'admin'
+  const headers = { Origin: 'https://anymuzzops.github.io', Authorization: 'Bearer private-session' }
+  const response = await page.request.get('/api/directorio', { headers })
+  expect(response.status()).toBe(200)
+  expect(response.headers()['access-control-allow-origin']).toBe(headers.Origin)
+  expect(response.headers()['access-control-allow-credentials']).toBeUndefined()
+  expect(response.headers()['cache-control']).toContain('no-store')
+  expect(response.headers().vary).toContain('Origin')
+  expect(directoryAuthorization).toBe('Bearer test')
+  expect(calls).toEqual(['/rest/v1/rpc/public_directory'])
+  const entry = { public_id: publicId, name: 'Ana', city: 'Santiago', region: 'RM', bio: 'Dance',
+    venue: 'Centro', specialties: 'Exotic', photo: '', social: 'https://example.org/ana', socials: ['https://example.org/ana'] }
+  expect(await response.json()).toEqual([entry])
+  const url = '/api/directorio/' + publicId
+  expect(await (await page.request.get(url)).json()).toEqual(entry)
+  visible = false
+  expect(await (await page.request.get('/api/directorio')).json()).toEqual([])
+  expect((await page.request.get(url)).status()).toBe(404)
+})
+
+test('CORS, identificadores inválidos y fallos del directorio', async ({ request }) => {
+  const base = '/api/directorio'
+  const headers = { Origin: 'https://anymuzzops.github.io', 'Access-Control-Request-Method': 'GET' }
+  for (const url of [base, base + '/' + publicId]) {
+    const preflight = await request.fetch(url, { method: 'OPTIONS', headers })
+    expect(preflight.status()).toBe(204)
+    expect(preflight.headers()['access-control-allow-origin']).toBe(headers.Origin)
+    const foreign = await request.get(url, { headers: { Origin: headers.Origin + '.example.org' } })
+    expect(foreign.headers()['access-control-allow-origin']).toBeUndefined()
+    expect((await request.post(url)).status()).toBe(405)
+  }
+  const count = calls.length
+  const invalidId = await request.get(base + '/invalid', { headers })
+  expect(invalidId.status()).toBe(404)
+  expect(calls).toHaveLength(count)
+  const hidden = await request.get(base + '/' + pending.id, { headers })
+  expect(hidden.status()).toBe(404)
+  expect(await hidden.json()).toEqual(await invalidId.json())
+  directoryError = true
+  const failure = await request.get(base, { headers })
+  expect(failure.status()).toBe(503)
+  expect(await failure.text()).not.toContain('internal failure')
+  expect(failure.headers()['cache-control']).toContain('no-store')
+})
+
+test('el instructor edita campos públicos y solicita revisión sin enviar privilegios', async ({ page }) => {
+  await page.goto('/portal/perfil')
+  await page.getByLabel('URL HTTPS de la fotografía').fill('https://example.org/photo')
+  await page.getByLabel('Ciudad').fill('Santiago')
+  await page.getByLabel('Región').fill('RM')
+  await page.getByLabel('Especialidades XDAW').fill('Dance')
+  await page.getByLabel('Biografía profesional').fill('Bio')
+  await page.getByLabel('Ubicación de clases').fill('Centro')
+  await page.getByLabel('Red social profesional').fill('https://example.org/1')
+  await page.getByLabel('Segunda red social').fill('https://example.org/2')
+  await page.getByLabel('Tercera red social').fill('https://example.org/3')
+  await page.getByLabel('Solicitar publicación').check()
+  await page.getByRole('button', { name: 'Guardar cambios' }).click()
+  await expect(page.getByText('Perfil guardado.', { exact: true })).toBeVisible()
+  expect(savedProfile).toEqual({ request_publication: true, fields: {
+    name: 'Prueba', city: 'Santiago', region: 'RM', venue: 'Centro', specialties: 'Dance', bio: 'Bio',
+    photo: 'https://example.org/photo', phone: '', social: 'https://example.org/1',
+    social_2: 'https://example.org/2', social_3: 'https://example.org/3',
+  } })
 })

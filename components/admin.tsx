@@ -20,7 +20,7 @@ export const sections = [
   ['directorio', 'Directorio público', 'Revisión y aprobación de perfiles.'],
   ['pagos', 'Pagos', 'Espacio reservado para la gestión administrativa.'],
 ] as const
-export type Member = Partial<Access> & { level_id?: number; email?: string; id: string; revision?: string; name: string; status: string; role: string; publication: string; city?: string; region?: string; specialties?: string; venue?: string; bio?: string; social?: string; photo?: string }
+export type Member = Partial<Access> & { level_id?: number; email?: string; id: string; revision?: string; name: string; status: string; role: string; publication: string; city?: string; region?: string; specialties?: string; venue?: string; bio?: string; social?: string; social_2?: string; social_3?: string; photo?: string }
 type AdminLicense = License & { instructor_id: string }
 type AdminResource = Resource & { audience?: string; is_exclusive?: boolean }
 const statuses: Record<string, string> = { pending: 'Pendiente', active: 'Activa', suspended: 'Suspendida', admin: 'Administrador', instructor: 'Instructor', private: 'Privado', requested: 'En revisión', published: 'Publicado', video: 'Video', document: 'Documento', licensed: 'Licencia vigente' }
@@ -107,7 +107,8 @@ export function Admin({ levels, base, section, members, licenses, resources, sea
           {row.role === 'instructor' && !demo && <small>{accessFields.filter(([key]) => row[key]).map(([, label]) => label).join(' · ') || 'Sin permisos'}</small>}</> : section === 'directorio'
           ? <StatusTag status={row.publication}>{statuses[row.publication]}</StatusTag>
           : <StatusTag status={row.status}>{statuses[row.status]}</StatusTag>}</td><td><details><summary>Revisar</summary>
-          {section === 'directorio' && <div className="directory-review">{row.photo && <a href={row.photo} rel="noreferrer">Ver fotografía</a>}<p>{[row.city,row.region,row.specialties,row.venue].filter(Boolean).join(' · ')}</p>{row.bio && <p>{row.bio}</p>}{row.social && <a href={row.social} rel="noreferrer">Red social profesional</a>}</div>}
+          {section === 'directorio' && <div className="directory-review">{row.photo && <a href={row.photo} rel="noreferrer">Ver fotografía</a>}<p>{[row.city,row.region,row.specialties,row.venue].filter(Boolean).join(' · ')}</p>{row.bio && <p>{row.bio}</p>}{[row.social, row.social_2, row.social_3].map((link, index) => link &&
+            <p key={index}><a href={link} rel="noreferrer">Red social {index + 1} · {link}</a></p>)}</div>}
           <MemberForm section={section} key={row.revision} levels={levels} row={row} demo={demo} /></details></td></tr>)}
         {section === 'licencias' && licenseRows.map(row => <tr key={row.id}><th scope="row">{row.type}<small>{members.find(m => m.id === row.instructor_id)?.name}</small></th><td><StatusTag status={licenseStatus(row)} /><small>Vence el {dateLabel(row.expires)}</small></td><td><details><summary>Editar</summary><LicenseForm row={row} members={members} demo={demo} /></details></td></tr>)}
         {section === 'contenido' && items.map(row => <tr key={row.id}><th scope="row">{row.title}</th><td>{row.category}{row.is_exclusive && <small>Exclusivo</small>}</td><td><details><summary>Editar</summary><ContentForm row={row} demo={demo} /></details></td></tr>)}

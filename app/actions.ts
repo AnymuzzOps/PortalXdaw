@@ -3,16 +3,16 @@
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
+import { publicLink as urlField } from '../lib/public-link'
 import { database, requireAccount } from '../lib/db'
 
 const credentials = z.object({ email: z.email().max(254), password: z.string().min(8).max(128) })
 const emailOnly = credentials.pick({ email: true })
-const urlField = z.union([z.url({ protocol: /^https$/ }).max(500), z.literal('')])
 const profileFields = z.object({
   name: z.string().trim().min(2).max(100),
   phone: z.string().max(40), city: z.string().max(100), region: z.string().max(100),
   specialties: z.string().max(180), bio: z.string().max(1000), venue: z.string().max(200),
-  social: urlField, photo: urlField,
+  social: urlField, social_2: urlField.optional(), social_3: urlField.optional(), photo: urlField,
 })
 const id = z.uuid()
 const result = (path: string, message: string) => redirect(path + '?mensaje=' + encodeURIComponent(message))
