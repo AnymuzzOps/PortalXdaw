@@ -1,4 +1,4 @@
-import type { Level } from '../lib/levels'
+import { accessFields, type Access, type Level } from '../lib/levels'
 import { LevelMatrix } from './level-matrix'
 import { InstructorImport } from './instructor-import'
 import Form from 'next/form'
@@ -20,7 +20,7 @@ export const sections = [
   ['directorio', 'Directorio público', 'Revisión y aprobación de perfiles.'],
   ['pagos', 'Pagos', 'Espacio reservado para la gestión administrativa.'],
 ] as const
-export type Member = { level_id?: number; email?: string; id: string; revision?: string; name: string; status: string; role: string; publication: string; city?: string; region?: string; specialties?: string; venue?: string; bio?: string; social?: string; photo?: string }
+export type Member = Partial<Access> & { level_id?: number; email?: string; id: string; revision?: string; name: string; status: string; role: string; publication: string; city?: string; region?: string; specialties?: string; venue?: string; bio?: string; social?: string; photo?: string }
 type AdminLicense = License & { instructor_id: string }
 type AdminResource = Resource & { audience?: string; is_exclusive?: boolean }
 const statuses: Record<string, string> = { pending: 'Pendiente', active: 'Activa', suspended: 'Suspendida', admin: 'Administrador', instructor: 'Instructor', private: 'Privado', requested: 'En revisión', published: 'Publicado', video: 'Video', document: 'Documento', licensed: 'Licencia vigente' }
@@ -29,8 +29,9 @@ function Options({ values }: { values: string[] }) {
   return <>{values.map(value => <option key={value} value={value}>{statuses[value] || value}</option>)}</>
 }
 
-function MemberForm({ row, demo, levels }: { levels: Level[]; row: Member; demo: boolean }) {
+function MemberForm({ row, demo, levels, section }: { section?: string; levels: Level[]; row: Member; demo: boolean }) {
   return <form action={demo ? undefined : manageProfile}><input type="hidden" name="id" value={row.id} /><input type="hidden" name="revision" value={row.revision || ''} />
+    <input type="hidden" name="section" value={section} />
     <fieldset disabled={demo} className="fields"><label>Nombre<input name="name" required defaultValue={row.name} /></label>
       <label>Estado<select name="status" defaultValue={row.status}><Options values={['pending','active','suspended']} /></select></label>
       <label>Rol<select name="role" defaultValue={row.role}><Options values={['instructor','admin']} /></select></label>
@@ -38,6 +39,14 @@ function MemberForm({ row, demo, levels }: { levels: Level[]; row: Member; demo:
         {levels.map(level => <option key={level.id} value={level.id}>{level.name}</option>)}
       </select></label>}
       <label>Directorio<select name="publication" defaultValue={row.publication}><Options values={['private','requested','published']} /></select></label>
+      {row.role === 'instructor' && row.can_video !== undefined && <fieldset className="wide stack">
+        <legend>Permisos de acceso</legend>
+        <input type="hidden" name="edit_access" value="yes" />
+        {accessFields.map(([key, label]) => <label className="check" key={key}>
+          <input type="checkbox" name={key} defaultChecked={row[key]} /> {label}
+        </label>)}
+        <small>Los exclusivos requieren también el permiso del formato y la licencia cuando corresponda.</small>
+      </fieldset>}
       <label className="check wide"><input type="checkbox" name="confirm" required /> Confirmar cambios de cuenta</label>
       <SaveButton>Guardar cuenta</SaveButton>
     </fieldset></form>
@@ -58,7 +67,7 @@ function ContentForm({ row, demo }: { row?: AdminResource; demo: boolean }) {
       <label>Categoría<input name="category" required defaultValue={row?.category} /></label>
       <label>Formato<select name="kind" defaultValue={row?.kind || 'video'}><Options values={['video','document']} /></select></label>
       <label>Permisos<select name="audience" defaultValue={row?.audience || 'active'}><option value="active">Cuentas activas</option><option value="licensed">Licencia vigente</option><option value="admin">Administración</option></select></label>
-      <label className="check wide"><input name="is_exclusive" type="checkbox" defaultChecked={row?.is_exclusive} /> Recurso exclusivo por nivel</label>
+      <label className="check wide"><input name="is_exclusive" type="checkbox" defaultChecked={row?.is_exclusive} /> Recurso exclusivo</label>
       <label className="wide">Descripción<textarea name="description" defaultValue={row?.description} /></label>
       <label className="wide">{row ? 'Reemplazar archivo' : 'Archivo'} (PDF, MP4 o WebM, hasta 20 MB)<input type="file" name="file" accept=".pdf,.mp4,.webm" required={!row} /></label>
       <SaveButton>Guardar recurso</SaveButton>
@@ -92,13 +101,14 @@ export function Admin({ levels, base, section, members, licenses, resources, sea
       <Form action="" className="filters"><label>Buscar<input name="q" type="search" defaultValue={search} /></label><label>Filtrar<select name="filtro" defaultValue={filter}><option value="">Todos</option><Options values={options} /></select></label><button className="button secondary"><Search size={16} /> Buscar</button></Form>
       {section === 'licencias' && <details className="panel form-panel"><summary>Asignar licencia</summary><LicenseForm members={members} demo={demo} /></details>}
       {section === 'contenido' && <details className="panel form-panel"><summary>Subir recurso</summary><ContentForm demo={demo} /></details>}
-      <div className="panel table-wrap spaced" tabIndex={0} role="region" aria-label="Resultados administrativos"><table><thead><tr><th scope="col">{people ? 'Instructor' : section === 'licencias' ? 'Licencia' : 'Recurso'}</th><th scope="col">Estado o categoría</th><th scope="col">Acciones</th></tr></thead><tbody>
+      <div className="panel table-wrap spaced" tabIndex={0} role="region" aria-label="Resultados administrativos"><table><thead><tr><th scope="col">{people ? 'Instructor' : section === 'licencias' ? 'Licencia' : 'Recurso'}</th><th scope="col">{section === 'permisos' ? 'Rol y permisos de acceso' : 'Estado o categoría'}</th><th scope="col">Acciones</th></tr></thead><tbody>
         {people && memberRows.map(row => <tr key={row.id}><th scope="row">{row.name}{row.email && <small>{row.email}</small>}
-          <small>{levels.find(l => l.id === row.level_id)?.name}</small></th><td>{section === 'permisos' ? statuses[row.role] : section === 'directorio'
+          <small>{levels.find(l => l.id === row.level_id)?.name}</small></th><td>{section === 'permisos' ? <>{statuses[row.role]}
+          {row.role === 'instructor' && !demo && <small>{accessFields.filter(([key]) => row[key]).map(([, label]) => label).join(' · ') || 'Sin permisos'}</small>}</> : section === 'directorio'
           ? <StatusTag status={row.publication}>{statuses[row.publication]}</StatusTag>
           : <StatusTag status={row.status}>{statuses[row.status]}</StatusTag>}</td><td><details><summary>Revisar</summary>
           {section === 'directorio' && <div className="directory-review">{row.photo && <a href={row.photo} rel="noreferrer">Ver fotografía</a>}<p>{[row.city,row.region,row.specialties,row.venue].filter(Boolean).join(' · ')}</p>{row.bio && <p>{row.bio}</p>}{row.social && <a href={row.social} rel="noreferrer">Red social profesional</a>}</div>}
-          <MemberForm key={row.revision} levels={levels} row={row} demo={demo} /></details></td></tr>)}
+          <MemberForm section={section} key={row.revision} levels={levels} row={row} demo={demo} /></details></td></tr>)}
         {section === 'licencias' && licenseRows.map(row => <tr key={row.id}><th scope="row">{row.type}<small>{members.find(m => m.id === row.instructor_id)?.name}</small></th><td><StatusTag status={licenseStatus(row)} /><small>Vence el {dateLabel(row.expires)}</small></td><td><details><summary>Editar</summary><LicenseForm row={row} members={members} demo={demo} /></details></td></tr>)}
         {section === 'contenido' && items.map(row => <tr key={row.id}><th scope="row">{row.title}</th><td>{row.category}{row.is_exclusive && <small>Exclusivo</small>}</td><td><details><summary>Editar</summary><ContentForm row={row} demo={demo} /></details></td></tr>)}
         {!(people ? memberRows.length : section === 'licencias' ? licenseRows.length : items.length) && <tr><td colSpan={3}>No se encontraron registros.</td></tr>}

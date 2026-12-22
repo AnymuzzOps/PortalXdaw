@@ -22,13 +22,19 @@ test('CSV rechaza duplicados, valores inválidos, campos adicionales y credencia
   expect(instructor.safeParse({name:'Ana',email:'a@example.org',level_id:1,role:'admin'}).success).toBe(false)
 })
 
-test('los exclusivos requieren permiso del formato y nivel válido', () => {
-  const level = { id: 1, name: 'Nivel 1', description: '', revision: '', videos: true, documents: false, exclusives: false }
-  const profile = { role: 'instructor', level }
-  expect(permits(profile, 'video')).toBe(true)
-  expect(permits(profile, 'video', true)).toBe(false)
-  level.exclusives = true
-  expect(permits(profile, 'document', true)).toBe(false)
-  expect(permits(profile, 'video', true)).toBe(true)
-  expect(permits({ role: 'instructor' }, 'video')).toBe(false)
+test('mismo nivel, permisos independientes y revocación', () => {
+  const common = { role: 'instructor', status: 'active', level_id: 2, can_exclusive: true }
+  const ana = { ...common, can_video: true, can_document: false }
+  const eva = { ...common, can_video: false, can_document: true }
+  expect(permits(ana, 'video', true)).toBe(true)
+  expect(permits(eva, 'video', true)).toBe(false)
+  expect(permits(ana, 'document')).toBe(false)
+  expect(permits(eva, 'document')).toBe(true)
+  ana.can_exclusive = false
+  expect(permits(ana, 'video', true)).toBe(false)
+  expect(permits(ana, 'video')).toBe(true)
+  ana.level_id = 5
+  expect(permits(ana, 'document')).toBe(false)
+  expect(permits(common, 'video')).toBe(false)
+  expect(permits({ ...ana, status: 'suspended' }, 'video')).toBe(false)
 })

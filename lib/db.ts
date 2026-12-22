@@ -29,7 +29,7 @@ const verifiedAccount = cache(async () => {
   const { data: { user } } = await db.auth.getUser()
   if (!user) return null
   // PostgREST builders are lazy. Share the promise, not a builder that executes on each await.
-  const profileQuery = Promise.resolve(db.from('profiles').select('*,level:instructor_levels(id,name,description,videos,documents,exclusives)').eq('id', user.id).maybeSingle())
+  const profileQuery = Promise.resolve(db.from('profiles').select('*,level:instructor_levels(id,name,description)').eq('id', user.id).maybeSingle())
   return { db, user, profileQuery }
 })
 

@@ -3,14 +3,14 @@
 ## Activación en un proyecto de prueba
 
 1. Crea un proyecto Supabase separado. Si está vacío, ejecuta primero `supabase/001_portal.sql`. En una instalación existente, respalda la base y compara las políticas y el trigger de altas con la versión 001. No vuelvas a ejecutar 001.
-2. Aplica **solo** `supabase/002_instructor_levels.sql` desde SQL Editor con el propietario de las tablas, antes de usar la nueva aplicación. Comprueba que el bucket `private-resources` sigue privado. La migración conserva los roles, estados, licencias y audiencias existentes.
+2. Tras 001, aplica 002 y luego `supabase/003_individual_access.sql` en SQL Editor con el propietario de las tablas. Si 002 ya está instalada, ejecuta solo 003 antes de fusionar. Evita editar cuentas o niveles durante el cambio de versión. Comprueba que el bucket `private-resources` sigue privado. La migración conserva los roles, estados, licencias y audiencias existentes.
 3. Configura las variables de `.env.example` para ese mismo proyecto. `SUPABASE_SECRET_KEY` es una clave secreta de servidor de Supabase para Auth Admin. Guárdala en el gestor de secretos, nunca con prefijo NEXT_PUBLIC ni en el CSV. Solo se necesita para crear cuentas. Si falta, la vista previa sigue disponible. No uses una clave de producción en pruebas ni en la configuración de Playwright.
 4. Configura SMTP, URL de retorno y plantilla de recuperación según README. Usa una cuenta administradora activa. Ejecuta `npm ci` y `npm run dev`. Revisa `/portal/admin/permisos` y `/portal/admin/instructores` con sesión real. La demostración no administra cuentas.
 5. En Permisos sustituye los nombres provisionales cuando Klaudio los confirme. Los números 1–5 son permanentes e independientes del rol. Las cinco filas se guardan juntas con control de revisión. Recarga si otro administrador las modifica.
 
 ## Alta y primera sesión
 
-En Instructores abre **Crear instructor o importar CSV**. Revisa el alta individual o selecciona un archivo UTF-8 de hasta 64 KB con entre 1 y 100 registros. Usa coma o punto y coma, sin columnas adicionales. El encabezado es el siguiente.
+En Instructores abre **Crear usuario** o **Importar CSV**. Revisa el alta individual o selecciona un archivo UTF-8 de hasta 64 KB con entre 1 y 100 registros. Usa coma o punto y coma, sin columnas adicionales. El encabezado es el siguiente.
 
 ```csv
 nombre,correo,nivel
@@ -24,16 +24,16 @@ Las altas no envían correos automáticos ni dan acceso al portal. La cuenta que
 
 ## Verificaciones de acceso
 
-- Los perfiles anteriores y los registros normales reciben el nivel 1. Todos los niveles empiezan con videos y documentos habilitados y exclusivos desactivados. No hay herencia entre niveles.
-- En Contenido, **Recurso exclusivo por nivel** añade una condición al formato y a la audiencia existente. El acceso de instructor requiere cuenta activa, permiso del formato, permiso de exclusivos si corresponde y licencia vigente si la audiencia lo exige. Los recursos de administración siguen reservados al administrador activo.
-- Prueba dos instructores con niveles distintos, una licencia vencida y una vigente. Verifica el listado, la URL directa `/media/<id>` y Storage con cada sesión. Prueba la suspensión y la reactivación. Las URL firmadas que ya se emitieron conservan su vigencia original de hasta 120 segundos.
+- 003 copia una sola vez los permisos del nivel actual de cada cuenta. Las altas posteriores empiezan sin permisos. Cambiar de nivel no modifica el acceso. En **Instructores** o **Permisos** entra en **Revisar → Permisos de acceso**, ajusta las tres casillas, confirma y guarda.
+- En Contenido, **Recurso exclusivo** añade una condición al formato y a la audiencia existente. El acceso de instructor requiere cuenta activa, permiso del formato, permiso de exclusivos si corresponde y licencia vigente si la audiencia lo exige. Los recursos de administración siguen reservados al administrador activo.
+- Prueba dos instructores del mismo nivel con permisos distintos, una licencia vencida y una vigente. Verifica el listado, la URL directa `/media/<id>` y Storage con cada sesión. Prueba la suspensión y la reactivación. Las URL firmadas que ya se emitieron conservan su vigencia original de hasta 120 segundos.
 - En una copia local sin credenciales ejecuta `npm run typecheck`, `npm run build`, `npm test` y `npm test -- --config playwright.roles.config.ts`. Esta última suite usa Auth y REST simulados.
 - Para probar las políticas utiliza **solo PostgreSQL local vacío y desechable**, con permisos para crear roles. Los archivos de tests/sql crean esquemas de prueba y nunca deben ejecutarse en Supabase.
 
 ```sh
-psql -X -v ON_ERROR_STOP=1 -d xdaw_pruebas -f tests/sql/isolated.sql -f supabase/001_portal.sql -f supabase/002_instructor_levels.sql -f tests/sql/phase1.sql
+psql -X -v ON_ERROR_STOP=1 -d xdaw_pruebas -f tests/sql/isolated.sql -f supabase/001_portal.sql -f supabase/002_instructor_levels.sql -f tests/sql/phase1.sql -f tests/sql/before_individual.sql -f supabase/003_individual_access.sql -f tests/sql/individual.sql
 ```
 
 ## Reversión
 
-Ante un problema, desactiva las altas retirando la clave privada y vuelve al código anterior conservando la base y sus restricciones. Si todavía no hay personalizaciones, asignaciones fuera del nivel 1 ni recursos exclusivos, se puede revisar y ejecutar `supabase/rollback/002_instructor_levels.sql` después de respaldar la base. Revierte únicamente 002 y restaura el trigger de 001. Si la protección aborta, conserva las políticas y los datos. El rollback no elimina cuentas de Auth ni deshace importaciones.
+Conserva las restricciones de 003 aunque reviertas la aplicación. No ejecutes la reversión de 002 ni vuelvas a copiar permisos de nivel tras aplicar 003. Eso podría restablecer accesos revocados. Para volver al modelo anterior se requiere una revisión de permisos por cuenta y del respaldo previo.
