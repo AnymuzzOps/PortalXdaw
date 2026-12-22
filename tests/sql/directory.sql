@@ -30,7 +30,7 @@ do $$ begin
   begin
     update public.profiles set public_id=gen_random_uuid() where public_id=current_setting('test.directory_id')::uuid;
     raise exception 'Identifier changed';
-  exception when raise_exception then if sqlerrm <> 'Immutable public identifier' then raise; end if; end;
+  exception when insufficient_privilege then null; when raise_exception then if sqlerrm <> 'Immutable public identifier' then raise; end if; end;
 end $$;
 set local role anon;
 set local request.jwt.claim.sub='';

@@ -15,7 +15,7 @@ Abre http://localhost:3000. Sin variables de Supabase, el inicio abre `/demo`. S
 
 ## Conectar Supabase
 
-1. Crea un proyecto Supabase y ejecuta `supabase/001_portal.sql` en un proyecto limpio. La migración crea tablas, políticas, funciones y el bucket privado. Antes de iniciar esta versión aplica también `supabase/002_instructor_levels.sql` y `supabase/003_individual_access.sql` siguiendo la [guía de Fase 1](docs/fase1.md). Para el directorio aplica a continuación `supabase/004_public_directory.sql` según la [guía de Fase 3A](docs/directorio.md).
+1. Crea un proyecto Supabase y ejecuta `supabase/001_portal.sql` en un proyecto limpio. La migración crea tablas, políticas, funciones y el bucket privado. Antes de iniciar esta versión aplica también `supabase/002_instructor_levels.sql` y `supabase/003_individual_access.sql` siguiendo la [guía de Fase 1](docs/fase1.md). Para el directorio aplica a continuación `supabase/004_public_directory.sql` según la [guía de Fase 3A](docs/directorio.md). Después aplica `005_usernames.sql` y vincula la cuenta existente según la [guía de usuarios](docs/usuarios.md).
 2. Copia `.env.example` a `.env.local`. Completa la URL del proyecto, la clave publicable y `PORTAL_URL` con el origen de la aplicación. La clave publicable opera bajo RLS.
 3. Habilita el proveedor de correo y la confirmación de correo en Auth. Configura **Site URL** con el origen del portal y autoriza la URL exacta `<origen>/auth/confirm` en **Redirect URLs**. Para producción configura SMTP y comprueba la entrega.
 4. Usa plantillas de confirmación y recuperación con enlaces que permitan al servidor validar el token. El origen se toma de la configuración de Auth.

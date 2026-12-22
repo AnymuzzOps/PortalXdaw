@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { publicLink as urlField } from '../lib/public-link'
+import { authAdmin } from '../lib/auth-admin'
 import { database, requireAccount } from '../lib/db'
 
 const credentials = z.object({ email: z.email().max(254), password: z.string().min(8).max(128) })
@@ -19,10 +20,25 @@ const result = (path: string, message: string) => redirect(path + '?mensaje=' + 
 
 export async function login(form: FormData) {
   const db = await database()
-  const input = credentials.safeParse(Object.fromEntries(form))
-  if (!db || !input.success) return result('/acceso', 'Revisa los datos de acceso y la disponibilidad del servicio.')
-  const { error } = await db.auth.signInWithPassword(input.data)
-  if (error) return result('/acceso', 'No se pudo iniciar sesión. Verifica tus credenciales y confirma tu correo.')
+  const input = z.object({
+    username: z.string().trim().min(1).max(254), password: z.string().min(1).max(1024),
+  }).safeParse(Object.fromEntries(form))
+  const denied = () => result('/acceso', 'No se pudo iniciar sesión. Verifica tus datos.')
+  if (!db || !input.success) return denied()
+  const { username, password } = input.data
+  // Existing accounts can still use their original identifier during rollout.
+  const legacy = z.email().safeParse(username).success
+  const match = legacy ? null : (await authAdmin()?.rpc('portal_login', {
+    handle: username.toUpperCase(),
+  }).maybeSingle())?.data as { account_id: string; login_email: string } | null
+  // Also route misses through Auth's password endpoint and rate limiting.
+  const email = legacy ? username : match?.login_email || 'unassigned@login.xdaw.invalid'
+  const { data, error } = await db.auth.signInWithPassword({ email, password })
+  if (error || !data.user) return denied()
+  if (!legacy && match?.account_id !== data.user.id) {
+    await db.auth.signOut({ scope: 'local' })
+    return denied()
+  }
   redirect('/portal')
 }
 
@@ -48,9 +64,19 @@ export async function recover(form: FormData) {
 export async function reset(form: FormData) {
   const db = await database()
   const input = credentials.shape.password.safeParse(form.get('password'))
-  if (!db || !input.success || !(await db.auth.getUser()).data.user) return result('/restablecer', 'Solicita un enlace válido e ingresa una contraseña de al menos ocho caracteres.')
+  const user = (await db?.auth.getUser())?.data.user
+  if (!db || !input.success || !user) return result('/restablecer', 'Solicita un enlace válido e ingresa una contraseña de al menos ocho caracteres.')
+  const { data: profile } = await db.from('profiles').select('must_change_password,revision').eq('id', user.id).maybeSingle()
+  const admin = profile?.must_change_password ? authAdmin() : null
+  if (!profile || (profile.must_change_password && !admin)) return result('/acceso', 'Vuelve a iniciar sesión o contacta con administración.')
   const { error } = await db.auth.updateUser({ password: input.data })
   if (error) return result('/restablecer', 'No se pudo cambiar la contraseña. Solicita otro enlace.')
+  if (admin) {
+    const { data } = await admin.rpc('complete_password_change', {
+      account_id: user.id, expected_revision: profile.revision,
+    })
+    if (data !== true) return result('/restablecer', 'Cambio pendiente. Vuelve a ingresar con tu nueva contraseña y repite el cambio.')
+  }
   await db.auth.signOut()
   return result('/acceso', 'Contraseña actualizada.')
 }

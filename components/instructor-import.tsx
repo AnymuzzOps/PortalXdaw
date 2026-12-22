@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
+import { provision, restartPassword } from '../app/passwords'
 import { createInstructors, previewInstructors } from '../app/instructors'
 import type { PreviewRow } from '../lib/instructors'
 import type { Level } from '../lib/levels'
@@ -13,9 +14,11 @@ export function InstructorImport({ levels, configured }: { levels: Pick<Level, '
   const [rows, setRows] = useState<PreviewRow[]>([])
   const [message, setMessage] = useState('')
   const [completed, setCompleted] = useState(0)
+  const [password, setPassword] = useState('')
   const [done, setDone] = useState(false)
   const errors = rows.filter(row => row.error).length
   function clear() {
+    setPassword('')
     setRows([])
     setMessage('')
     setCompleted(0)
@@ -36,6 +39,16 @@ export function InstructorImport({ levels, configured }: { levels: Pick<Level, '
       const results = [...rows]
       let count = 0
       try {
+        if (mode === 'single') {
+          const { name, username, email, level_id } = rows[0]
+          const result = await provision({ name, username, email, level_id }, true)
+          if ('error' in result) setRows([{ ...rows[0], error: result.error }])
+          else {
+            setPassword(result.password)
+            setCompleted(1)
+          }
+          return
+        }
         for (let i = 0; i < rows.length; i += 5) {
           const batch = rows.slice(i, i + 5).map(({ name, email, level_id }) => ({ name, email, level_id }))
           const issues = await createInstructors(batch, true)
@@ -67,6 +80,7 @@ export function InstructorImport({ levels, configured }: { levels: Pick<Level, '
     {mode === 'single' ? <form onChange={clear} onSubmit={event => { event.preventDefault(); preview(new FormData(event.currentTarget)) }}>
       <fieldset disabled={busy} className="fields">
         <label>Nombre<input name="name" required minLength={2} maxLength={100} /></label>
+        <label>Usuario<input name="username" required minLength={3} maxLength={32} autoComplete="off" /></label>
         <label>Correo<input type="email" name="email" required maxLength={254} /></label>
         <label>Nivel<select name="level_id">{levels.map(level => <option value={level.id} key={level.id}>{level.id} · {level.name}</option>)}</select></label>
         <button className="button secondary">Revisar alta</button>
@@ -79,6 +93,7 @@ export function InstructorImport({ levels, configured }: { levels: Pick<Level, '
         <button className="button secondary">Validar CSV</button>
       </fieldset>
     </form>}
+    {password && <Temporary value={password} dismiss={clear} />}
     {message && <p role="alert" className="notice">{message}</p>}
     {done && !errors && completed === 1 && mode === 'single' && <p role="status" className="notice">Usuario creado. Pendiente de aprobación y sin permisos asignados.</p>}
     {busy && <p role="status">{rows.length ? 'Procesando ' + completed + ' de ' + rows.length : 'Validando…'}</p>}
@@ -86,16 +101,47 @@ export function InstructorImport({ levels, configured }: { levels: Pick<Level, '
       <p role="status">{done ? completed - errors + ' altas pendientes de aprobación' : rows.length + ' registros'} · {errors} con observaciones</p>
       <div className="table-wrap spaced" tabIndex={0} role="region" aria-label="Vista previa">
         <table><thead><tr><th>Fila</th><th>Nombre</th><th>Correo</th><th>Nivel</th><th>Resultado</th></tr></thead>
-          <tbody>{rows.map((row, i) => <tr key={row.row}><td>{row.row}</td><td>{row.name}</td><td>{row.email}</td>
+          <tbody>{rows.map((row, i) => <tr key={row.row}><td>{row.row}</td><td>{row.name} {row.username}</td><td>{row.email}</td>
             <td>{levels.find(l => l.id === row.level_id)?.name || '—'}</td>
             <td>{row.error || (i < completed ? 'Creada' : done ? 'Verificar' : 'Válida')}</td></tr>)}</tbody>
         </table>
       </div>
       {!done && !errors && configured && <form className="stack spaced" onSubmit={event => { event.preventDefault(); submit() }}>
-        <label className="check"><input type="checkbox" required disabled={busy} /> Confirmo la creación de las cuentas revisadas</label>
+        <label className="check"><input type="checkbox" required disabled={busy} /> Confirmo la creación de las cuentas revisadas{mode === 'single' && ' y que verifiqué el correo del titular'}</label>
         <button className="button primary" disabled={busy}>Crear {rows.length} {rows.length === 1 ? 'instructor' : 'instructores'}</button>
       </form>}
     </>}
     </section>}
   </div>
+}
+
+function Temporary({ value, dismiss }: { value: string; dismiss: () => void }) {
+  return <div className="notice stack" role="status">
+    <label>Contraseña temporal<input readOnly autoComplete="off" value={value} /></label>
+    <small>Entrégala por un canal privado. No podrás volver a consultarla.</small>
+    <button type="button" className="button secondary" onClick={dismiss}>Cerrar y ocultar</button>
+  </div>
+}
+
+export function PasswordControl({ target }: { target?: { id: string; revision: string } }) {
+  const router = useRouter()
+  const [busy, start] = useTransition()
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState('')
+  const label = target ? 'Reiniciar contraseña' : 'Crear administrador KLAU'
+  if (password) return <Temporary value={password} dismiss={() => { setPassword(''); router.refresh() }} />
+  return <form className="stack spaced" onSubmit={event => {
+    event.preventDefault()
+    if (!window.confirm(label + ' y exigir una contraseña nueva al ingresar. ¿Continuar?')) return
+    start(async () => {
+      try {
+        const result = target ? await restartPassword(target.id, target.revision, true) : await provision('KLAU', true)
+        setPassword('password' in result ? result.password : '')
+        setError('error' in result ? result.error : '')
+      } catch { setError('Comprueba la cuenta antes de reintentar.') }
+    })
+  }}>
+    <button className="button secondary" disabled={busy}>{busy ? 'Procesando…' : label}</button>
+    {error && <p role="alert">{error}</p>}
+  </form>
 }

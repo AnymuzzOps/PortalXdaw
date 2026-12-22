@@ -3,6 +3,10 @@ import { createServer } from 'node:http'
 import { once } from 'node:events'
 
 const user = { id: 'test-user', email: 'portal@example.test' }
+let forced = false
+let owner = false
+let loginEmail = ''
+let issued = ''
 let role = 'instructor'
 let status = 'active'
 let invalid = false
@@ -10,7 +14,7 @@ let resourceError = false
 let calls: string[] = []
 let videos = true
 let created: string[] = []
-const pending = { id: '12000000-0000-4000-8000-000000000001', revision: '12000000-0000-4000-8000-000000000002',
+const pending = { username: 'ANA', must_change_password: false, id: '12000000-0000-4000-8000-000000000001', revision: '12000000-0000-4000-8000-000000000002',
   name: 'Ana', email: 'ana@example.org', status: 'pending', publication: 'private', role: 'instructor', level_id: 1, can_video: true, can_document: false, can_exclusive: false }
 let member = { ...pending }
 const levels = Array.from({ length: 5 }, (_, i) => ({
@@ -52,6 +56,41 @@ const auth = createServer((req, res) => {
     })
     return
   }
+  if (path === '/rest/v1/rpc/portal_login') {
+    let body = ''
+    req.on('data', chunk => { body += chunk })
+    req.on('end', () => {
+      if (req.headers.apikey !== 'server-fixture-key') return res.writeHead(403).end('{}')
+      res.end(JSON.stringify(JSON.parse(body).handle === 'ANYMUZZ' ? [{ account_id: user.id, login_email: user.email }] : []))
+    })
+    return
+  }
+  if (path === '/auth/v1/logout') return res.writeHead(204).end()
+  if (path === '/rest/v1/rpc/complete_password_change' && req.headers.apikey === 'server-fixture-key') {
+    forced = false
+    return res.end('true')
+  }
+  if (path === '/auth/v1/admin/users/' + pending.id && req.headers.apikey === 'server-fixture-key') {
+    let body = ''
+    req.on('data', chunk => { body += chunk })
+    req.on('end', () => {
+      const input = JSON.parse(body)
+      if (input.app_metadata.xdaw_reset.actor !== user.id || input.password.length < 24) return res.writeHead(400).end('{}')
+      member = { ...member, revision: crypto.randomUUID(), must_change_password: true }
+      res.end(JSON.stringify({ id: pending.id }))
+    })
+    return
+  }
+  if (path === '/auth/v1/token' && req.url?.includes('grant_type=password')) {
+    let body = ''
+    req.on('data', chunk => { body += chunk })
+    req.on('end', () => {
+      loginEmail = JSON.parse(body).email
+      if (loginEmail !== user.email) return res.writeHead(400).end('{}')
+      res.end(JSON.stringify({ user, access_token: 'new.jwt.test', refresh_token: 'renewed', expires_in: 3600, token_type: 'bearer' }))
+    })
+    return
+  }
   if (path === '/auth/v1/token') return res.end(JSON.stringify({
     user, access_token: 'new.jwt.test', refresh_token: 'renewed', expires_in: 3600, token_type: 'bearer',
   }))
@@ -77,7 +116,10 @@ const auth = createServer((req, res) => {
     req.on('data', chunk => { body += chunk })
     req.on('end', () => {
       const data = JSON.parse(body)
-      if (req.headers.apikey !== 'server-fixture-key' || data.password || data.app_metadata.xdaw_level !== 2) {
+      issued = data.app_metadata.xdaw_username || ''
+      if (req.headers.apikey !== 'server-fixture-key' ||
+          (issued ? !(data.password?.length >= 24 && data.email_confirm) : data.password) ||
+          (issued === 'KLAU' ? !data.email.endsWith('@login.xdaw.invalid') : data.app_metadata.xdaw_level !== 2)) {
         res.statusCode = 400
         return res.end('{}')
       }
@@ -87,9 +129,11 @@ const auth = createServer((req, res) => {
     return
   }
   if (path === '/rest/v1/profiles' && req.url?.includes('eq.created')) {
-    return res.end('{"role":"instructor","status":"pending","level_id":2}')
+    if (issued === 'KLAU') return res.end('{"username":"KLAU","role":"admin","status":"active","level_id":1,"must_change_password":true}')
+    return res.end(JSON.stringify({ username: issued, role: 'instructor', status: 'pending', level_id: 2, must_change_password: !!issued }))
   }
-  if (path === '/rest/v1/profiles') return res.end(JSON.stringify([{ ...user, name: 'Prueba', role, status, specialties: '', level: { name: 'Nivel 1' }, can_video: videos, can_document: true, can_exclusive: false }]))
+  if (path === '/rest/v1/profiles' && req.url?.includes('eq.' + pending.id)) return res.end(JSON.stringify(member))
+  if (path === '/rest/v1/profiles') return res.end(JSON.stringify([{ ...user, must_change_password: forced, username: owner ? 'ANYMUZZ' : 'TEST', revision: pending.revision, name: 'Prueba', role, status, specialties: '', level: { name: 'Nivel 1' }, can_video: videos, can_document: true, can_exclusive: false }]))
   if (path === '/rest/v1/resources' && req.url?.includes('id=eq.')) {
     return res.end('[{"path":"protected.mp4","kind":"video","is_exclusive":false}]')
   }
@@ -109,6 +153,8 @@ test.beforeAll(async () => {
 test.afterAll(() => { auth.close() })
 
 test.beforeEach(async ({ context, baseURL }) => {
+  forced = owner = false
+  issued = loginEmail = ''
   savedProfile = null
   visible = true
   directoryError = false
@@ -184,6 +230,7 @@ test('alta y CSV solo crean perfiles revisados y confirmados', async ({ page }) 
   await page.getByRole('button', { name: 'Crear usuario' }).click()
   const form = page.locator('.intake')
   await form.getByLabel('Nombre', { exact: true }).fill('Instructora')
+  await form.getByLabel('Usuario', { exact: true }).fill('AnaDance')
   await form.getByLabel('Correo', { exact: true }).fill('existing@example.org')
   await form.getByRole('button', { name: 'Revisar alta' }).click()
   await expect(form.getByText(/Cuenta existente/)).toBeVisible()
@@ -253,6 +300,7 @@ test('un administrador degradado no puede usar el alta que dejó abierta', async
   await page.getByRole('button', { name: 'Crear usuario' }).click()
   const form = page.locator('.intake')
   await form.getByLabel('Nombre', { exact: true }).fill('Nueva cuenta')
+  await form.getByLabel('Usuario', { exact: true }).fill('AnaDance')
   await form.getByLabel('Correo', { exact: true }).fill('new@example.org')
   await form.getByRole('button', { name: 'Revisar alta' }).click()
   await form.getByRole('checkbox').check()
@@ -262,13 +310,14 @@ test('un administrador degradado no puede usar el alta que dejó abierta', async
   expect(calls).not.toContain('/auth/v1/admin/users')
 })
 
-test('alta individual sin contraseña con confirmación y estado pendiente', async ({ page }) => {
+test('alta individual con contraseña temporal con confirmación y estado pendiente', async ({ page }) => {
   role = 'admin'
   await page.goto('/portal/admin/instructores')
   const form = page.locator('.intake')
   await form.getByRole('button', { name: 'Crear usuario' }).click()
   await expect(form.locator('input[type=password],input[type=file]')).toHaveCount(0)
   await form.getByLabel('Nombre', { exact: true }).fill('Ana Individual')
+  await form.getByLabel('Usuario', { exact: true }).fill('AnaDance')
   await form.getByLabel('Correo', { exact: true }).fill('individual@example.org')
   await form.getByRole('combobox').selectOption('2')
   await form.getByRole('button', { name: 'Revisar alta' }).click()
@@ -277,6 +326,10 @@ test('alta individual sin contraseña con confirmación y estado pendiente', asy
   await form.getByRole('button', { name: 'Crear 1 instructor' }).click()
   await expect(form.getByText(/Usuario creado/)).toBeVisible()
   expect(created).toEqual(['individual@example.org'])
+  expect(issued).toBe('ANADANCE')
+  await expect(form.getByLabel('Contraseña temporal')).toHaveValue(/^.{36}$/)
+  await form.getByText('Cerrar y ocultar').click()
+  await expect(form.getByLabel('Contraseña temporal')).toHaveCount(0)
 })
 
 test('asigna y revoca accesos sin modificar el nivel desde ambas secciones', async ({ page }) => {
@@ -364,4 +417,54 @@ test('el instructor edita campos públicos y solicita revisión sin enviar privi
     photo: 'https://example.org/photo', phone: '', social: 'https://example.org/1',
     social_2: 'https://example.org/2', social_3: 'https://example.org/3',
   } })
+})
+
+test('ANYMUZZ se resuelve en el servidor sin pedir correo', async ({ page, context }) => {
+  await context.clearCookies()
+  await page.goto('/acceso')
+  await expect(page.locator('input[type=email]')).toHaveCount(0)
+  await page.getByLabel('Usuario').fill('anymuzz')
+  await page.getByLabel('Contraseña').fill('clave-de-prueba')
+  await page.getByRole('button', { name: 'Ingresar' }).click()
+  await expect(page).toHaveURL(/\/portal$/)
+  expect(loginEmail).toBe(user.email)
+})
+
+test('contraseña temporal impide acceder incluso como admin hasta cambiarla', async ({ page }) => {
+  role = 'admin'
+  forced = true
+  await page.goto('/portal/admin/instructores')
+  await expect(page).toHaveURL(/\/restablecer/)
+  expect(calls).not.toContain('/rest/v1/rpc/admin_members_with_access')
+  const response = await page.request.get('/media/' + pending.id)
+  expect(response.status()).toBe(404)
+  await page.getByLabel('Contraseña').fill('nueva-clave-de-prueba')
+  await page.getByRole('button', { name: 'Cambiar contraseña' }).click()
+  await expect(page).toHaveURL(/\/acceso/)
+  expect(forced).toBe(false)
+})
+
+test('solo ANYMUZZ ve el alta de KLAU y genera una temporal sin correo personal', async ({ page }) => {
+  role = 'admin'
+  await page.goto('/portal/admin/instructores')
+  const create = page.getByText('Crear administrador KLAU')
+  await expect(create).toHaveCount(0)
+  owner = true
+  await page.reload()
+  page.once('dialog', d => d.accept())
+  await create.click()
+  await expect(page.getByLabel('Contraseña temporal')).toHaveValue(/^.{36}$/)
+  expect(issued).toBe('KLAU')
+  expect(created[0]).toMatch(/@login.xdaw.invalid$/)
+})
+
+test('reiniciar exige confirmación y conserva el nivel y los permisos', async ({ page }) => {
+  role = 'admin'
+  await page.goto('/portal/admin/instructores')
+  const row = page.getByRole('row').filter({ hasText: pending.email })
+  await row.locator('summary').click()
+  page.once('dialog', d => d.accept())
+  await row.getByText('Reiniciar contraseña').click()
+  await expect(row.getByLabel('Contraseña temporal')).toHaveValue(/^.{36}$/)
+  expect(member).toMatchObject({ must_change_password: true, level_id: 1, can_video: true })
 })
