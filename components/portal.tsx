@@ -7,7 +7,7 @@ import { saveProfile } from '../app/actions'
 import { Heading } from './shell'
 
 export type Resource = { id: string; kind: string; title: string; category: string; description: string; image?: string }
-export type Profile = { level?: { name: string; description: string }; name: string; status: string; publication: string; phone: string; city: string; region: string; specialties: string; bio: string; venue: string; social: string; photo: string }
+export type Profile = { level?: { name: string; description: string }; name: string; status: string; publication: string; phone: string; city: string; region: string; specialties: string; bio: string; venue: string; social: string; social_2?: string; social_3?: string; photo: string }
 
 export function StatusTag({ status, children }: { status: string; children?: React.ReactNode }) {
   const tone = status === 'Vigente' ? 'cyan' : ['active', 'published'].includes(status) ? 'success'
@@ -90,6 +90,7 @@ export function Dashboard({ profile, license, base }: { profile: Profile; licens
 const publicFields = [
   ['name', 'Nombre'], ['photo', 'URL HTTPS de la fotografía'], ['city', 'Ciudad'], ['region', 'Región'],
   ['specialties', 'Especialidades XDAW'], ['venue', 'Ubicación de clases'], ['social', 'Red social profesional (HTTPS)'],
+  ['social_2', 'Segunda red social (HTTPS)'], ['social_3', 'Tercera red social (HTTPS)'],
 ] as const
 const publication: Record<string, string> = { private: 'Privado', requested: 'En revisión', published: 'Publicado' }
 
@@ -108,9 +109,9 @@ export function ProfilePage({ profile, demo, email }: { profile: Profile; demo: 
       </aside>
     <form action={demo ? undefined : saveProfile} className="stack">
       <section className="panel form-panel"><div className="section-top"><h2>Datos para el directorio</h2></div>
-        <p>Estos datos podrán aparecer en la web oficial después de la aprobación administrativa.</p>
+        <p>Estos datos podrán aparecer en la web oficial después de la aprobación administrativa. Si modificas un perfil publicado, se ocultará hasta que se aprueben los cambios.</p>
         <fieldset disabled={demo} className="fields">
-          {publicFields.map(([key, label]) => <label key={key}>{label}<input type={key === 'photo' || key === 'social' ? 'url' : 'text'} name={key} defaultValue={profile[key]} required={key === 'name'} /></label>)}
+          {publicFields.map(([key, label]) => <label key={key}>{label}<input type={key === 'photo' || key.startsWith('social') ? 'url' : 'text'} name={key} defaultValue={profile[key]} required={key === 'name'} /></label>)}
           <label className="wide">Biografía profesional<textarea name="bio" rows={4} maxLength={1000} defaultValue={profile.bio} /></label>
           <label className="check wide"><input type="checkbox" name="publish" /> Solicitar publicación en el directorio</label>
         </fieldset>
