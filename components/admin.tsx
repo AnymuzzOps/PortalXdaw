@@ -10,10 +10,11 @@ import { dateLabel, licenseStatus, type License } from '../lib/demo'
 import { Heading } from './shell'
 import { StatusTag, type Resource } from './portal'
 
-const sectionIcons = { instructores: Users, licencias: ShieldCheck, contenido: FolderOpen, permisos: KeyRound, directorio: Globe, pagos: Wallet }
+const sectionIcons = { administradores: ShieldCheck, instructores: Users, licencias: ShieldCheck, contenido: FolderOpen, permisos: KeyRound, directorio: Globe, pagos: Wallet }
 
 export const sections = [
   ['instructores', 'Instructores', 'Aprobación, estado de cuenta y edición básica.'],
+  ['administradores', 'Administradores', 'Administración principal y cuentas secundarias.'],
   ['licencias', 'Licencias', 'Asignación, activación y fechas de vencimiento.'],
   ['contenido', 'Contenido', 'Videos, documentos y permisos de acceso.'],
   ['permisos', 'Permisos', 'Niveles, accesos y roles de cuenta.'],
@@ -29,13 +30,14 @@ function Options({ values }: { values: string[] }) {
   return <>{values.map(value => <option key={value} value={value}>{statuses[value] || value}</option>)}</>
 }
 
-function MemberForm({ row, demo, levels, section }: { section?: string; levels: Level[]; row: Member; demo: boolean }) {
+function MemberForm({ row, demo, levels, section, owner }: { owner?: boolean; section?: string; levels: Level[]; row: Member; demo: boolean }) {
   return <form action={demo ? undefined : manageProfile}><input type="hidden" name="id" value={row.id} /><input type="hidden" name="revision" value={row.revision || ''} />
     <input type="hidden" name="section" value={section} />
     <fieldset disabled={demo} className="fields"><label>Nombre<input name="name" required defaultValue={row.name} /></label>
       <label>Estado<select name="status" defaultValue={row.status}><Options values={['pending','active','suspended']} /></select></label>
-      <label>Rol<select name="role" defaultValue={row.role}><Options values={['instructor','admin']} /></select></label>
-      {!demo && <label>Nivel de instructor<select name="level_id" defaultValue={row.level_id} required>
+      {owner || demo ? <label>Rol<select name="role" defaultValue={row.role}><Options values={['instructor','admin']} /></select></label> : <input type="hidden" name="role" value={row.role} />}
+      {row.role === 'admin' && <input type="hidden" name="level_id" value={row.level_id} />}
+      {!demo && row.role !== 'admin' && <label>Nivel de instructor<select name="level_id" defaultValue={row.level_id} required>
         {levels.map(level => <option key={level.id} value={level.id}>{level.name}</option>)}
       </select></label>}
       <label>Directorio<select name="publication" defaultValue={row.publication}><Options values={['private','requested','published']} /></select></label>
@@ -82,11 +84,12 @@ export function Admin({ owner, levels, base, section, members, licenses, resourc
 }) {
   const demo = base === '/demo'
   const matches = (value: string) => value.toLocaleLowerCase('es').includes(search.toLocaleLowerCase('es'))
-  const memberRows = members.filter(m => matches([m.name,m.username,m.email,levels.find(l => l.id === m.level_id)?.name].join(' ')) && (!filter || [m.status,m.role,m.publication].includes(filter)))
+  const administrators = section === 'administradores'
+  const memberRows = members.filter(m => (administrators ? m.role === 'admin' : section === 'permisos' || m.role === 'instructor') && matches([m.name,m.username,m.email,levels.find(l => l.id === m.level_id)?.name].join(' ')) && (!filter || [m.status,m.role,m.publication].includes(filter)))
   const licenseRows = licenses.filter(l => matches(l.type + ' ' + (members.find(m => m.id === l.instructor_id)?.name || '')) && (!filter || licenseStatus(l) === filter))
   const items = resources.filter(r => matches(r.title + ' ' + r.category) && (!filter || r.kind === filter))
-  const people = ['instructores','permisos','directorio'].includes(section || '')
-  const options = section === 'instructores' ? ['pending','active','suspended'] : section === 'permisos' ? ['admin','instructor'] : section === 'directorio' ? ['private','requested','published'] : section === 'licencias' ? ['Vigente','Próxima a vencer','Vencida','Inactiva','Programada'] : ['video','document']
+  const people = ['administradores','instructores','permisos','directorio'].includes(section || '')
+  const options = administrators || section === 'instructores' ? ['pending','active','suspended'] : section === 'permisos' ? ['admin','instructor'] : section === 'directorio' ? ['private','requested','published'] : section === 'licencias' ? ['Vigente','Próxima a vencer','Vencida','Inactiva','Programada'] : ['video','document']
   const title = sections.find(([slug]) => slug === section)
   return <><Heading title={title?.[1] || 'Administración'} description={title?.[2] || 'Gestiona el portal de instructores XDAW.'} />
     <nav className="tabs" aria-label="Administración"><Link href={base + '/admin'} aria-current={!section ? 'page' : undefined}>Resumen</Link>{sections.map(([slug,label]) => <Link key={slug} href={base + '/admin/' + slug} aria-current={section === slug ? 'page' : undefined}>{label}</Link>)}</nav>
@@ -97,24 +100,24 @@ export function Admin({ owner, levels, base, section, members, licenses, resourc
     })}</div> : section === 'pagos' ? <p className="panel empty">No hay operaciones de pago configuradas.</p> : <>
       {!demo && section === 'instructores' && <InstructorImport configured={Boolean(process.env.SUPABASE_SECRET_KEY)}
         levels={levels.map(({ id, name }) => ({ id, name }))} />}
-      {owner && section === 'instructores' && !members.some(m => m.username === 'KLAU') && <PasswordControl />}
+      {owner && administrators && <details className="panel form-panel"><summary>Nuevo administrador</summary><PasswordControl /></details>}
       {!demo && section === 'permisos' && <LevelMatrix levels={levels} key={levels.map(l => l.revision).join()} />}
       <Form action="" className="filters"><label>Buscar<input name="q" type="search" defaultValue={search} /></label><label>Filtrar<select name="filtro" defaultValue={filter}><option value="">Todos</option><Options values={options} /></select></label><button className="button secondary"><Search size={16} /> Buscar</button></Form>
       {section === 'licencias' && <details className="panel form-panel"><summary>Asignar licencia</summary><LicenseForm members={members} demo={demo} /></details>}
       {section === 'contenido' && <details className="panel form-panel"><summary>Subir recurso</summary><ContentForm demo={demo} /></details>}
-      <div className="panel table-wrap spaced" tabIndex={0} role="region" aria-label="Resultados administrativos"><table><thead><tr><th scope="col">{people ? 'Instructor' : section === 'licencias' ? 'Licencia' : 'Recurso'}</th><th scope="col">{section === 'permisos' ? 'Rol y permisos de acceso' : 'Estado o categoría'}</th><th scope="col">Acciones</th></tr></thead><tbody>
+      <div className="panel table-wrap spaced" tabIndex={0} role="region" aria-label="Resultados administrativos"><table><thead><tr><th scope="col">{administrators ? 'Administrador' : people ? 'Instructor' : section === 'licencias' ? 'Licencia' : 'Recurso'}</th><th scope="col">{section === 'permisos' ? 'Rol y permisos de acceso' : 'Estado o categoría'}</th><th scope="col">Acciones</th></tr></thead><tbody>
         {people && memberRows.map(row => <tr key={row.id}><th scope="row">{row.name}{row.username && <small>{row.username}</small>}{row.email && !row.email.endsWith('@login.xdaw.invalid') && <small>{row.email}</small>}
-          <small>{levels.find(l => l.id === row.level_id)?.name}</small></th><td>{section === 'permisos' ? <>{statuses[row.role]}
+          <small>{row.role === 'admin' ? (row.username === 'ANYMUZZ' ? 'Principal' : 'Secundario') : levels.find(l => l.id === row.level_id)?.name}</small></th><td>{section === 'permisos' ? <>{statuses[row.role]}
           {row.role === 'instructor' && !demo && <small>{accessFields.filter(([key]) => row[key]).map(([, label]) => label).join(' · ') || 'Sin permisos'}</small>}</> : section === 'directorio'
           ? <StatusTag status={row.publication}>{statuses[row.publication]}</StatusTag>
-          : <StatusTag status={row.status}>{statuses[row.status]}</StatusTag>}</td><td><details><summary>Revisar</summary>
+          : <StatusTag status={row.status}>{statuses[row.status]}</StatusTag>}</td><td>{row.role === 'admin' && (!owner || row.username === 'ANYMUZZ') ? <span>Solo lectura</span> : <details><summary>Revisar</summary>
           {section === 'directorio' && <div className="directory-review">{row.photo && <a href={row.photo} rel="noreferrer">Ver fotografía</a>}<p>{[row.city,row.region,row.specialties,row.venue].filter(Boolean).join(' · ')}</p>{row.bio && <p>{row.bio}</p>}{[row.social, row.social_2, row.social_3].map((link, index) => link &&
             <p key={index}><a href={link} rel="noreferrer">Red social {index + 1} · {link}</a></p>)}</div>}
-          <MemberForm section={section} key={row.revision} levels={levels} row={row} demo={demo} />
-          {!demo && section === 'instructores' && row.revision && row.username !== 'ANYMUZZ' &&
-            (row.role === 'instructor' || (owner && row.username === 'KLAU')) &&
+          <MemberForm owner={owner} section={section} key={row.revision} levels={levels} row={row} demo={demo} />
+          {!demo && (administrators || section === 'instructores') && row.revision && row.username !== 'ANYMUZZ' &&
+            (row.role === 'instructor' || owner) &&
             <PasswordControl target={{ id: row.id, revision: row.revision }} />}
-          </details></td></tr>)}
+          </details>}</td></tr>)}
         {section === 'licencias' && licenseRows.map(row => <tr key={row.id}><th scope="row">{row.type}<small>{members.find(m => m.id === row.instructor_id)?.name}</small></th><td><StatusTag status={licenseStatus(row)} /><small>Vence el {dateLabel(row.expires)}</small></td><td><details><summary>Editar</summary><LicenseForm row={row} members={members} demo={demo} /></details></td></tr>)}
         {section === 'contenido' && items.map(row => <tr key={row.id}><th scope="row">{row.title}</th><td>{row.category}{row.is_exclusive && <small>Exclusivo</small>}</td><td><details><summary>Editar</summary><ContentForm row={row} demo={demo} /></details></td></tr>)}
         {!(people ? memberRows.length : section === 'licencias' ? licenseRows.length : items.length) && <tr><td colSpan={3}>No se encontraron registros.</td></tr>}

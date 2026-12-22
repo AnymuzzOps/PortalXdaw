@@ -12,4 +12,4 @@ grant usage on schema auth,storage to authenticated,anon;
 grant select,insert,delete on storage.objects to authenticated;
 create role service_role;
 create table auth.sessions(id uuid primary key,user_id uuid,created_at timestamptz);
-create function auth.jwt() returns jsonb language sql stable as $$ select current_setting('request.jwt.claims',true)::jsonb $$;
+create function auth.jwt() returns jsonb language sql stable as $$ select nullif(current_setting('request.jwt.claims',true),'')::jsonb $$;

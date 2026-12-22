@@ -46,10 +46,10 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       : session?.licenseResult,
     db && (page === 'videos' || page === 'documentos' || section === 'contenido') ?
       db.from('resources').select('id,kind,title,category,description,audience,is_exclusive').order('title') : null,
-    db && section && ['instructores','licencias','directorio','permisos'].includes(section) ?
-      (['instructores','permisos'].includes(section) ? db.rpc('admin_members_with_access') :
+    db && section && ['administradores','instructores','licencias','directorio','permisos'].includes(section) ?
+      (['administradores','instructores','permisos'].includes(section) ? db.rpc('admin_members_with_access') :
         db.from('profiles').select('id,revision,name,role,status,publication,level_id,city,region,specialties,venue,bio,photo,social,social_2,social_3').order('name')) : null,
-    db && section && ['instructores','permisos','directorio'].includes(section) ?
+    db && section && ['administradores','instructores','permisos','directorio'].includes(section) ?
       db.from('instructor_levels').select('id,name,description,revision').order('id') : null,
   ])
   // A failed request is not an empty library or an account without a license.

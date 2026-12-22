@@ -1,8 +1,8 @@
 'use client'
 
-import { useState, useTransition } from 'react'
+import { useEffect, useRef, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
-import { provision, restartPassword } from '../app/passwords'
+import { createAdministrator, provision, restartPassword } from '../app/passwords'
 import { createInstructors, previewInstructors } from '../app/instructors'
 import type { PreviewRow } from '../lib/instructors'
 import type { Level } from '../lib/levels'
@@ -98,7 +98,7 @@ export function InstructorImport({ levels, configured }: { levels: Pick<Level, '
     {done && !errors && completed === 1 && mode === 'single' && <p role="status" className="notice">Usuario creado. Pendiente de aprobación y sin permisos asignados.</p>}
     {busy && <p role="status">{rows.length ? 'Procesando ' + completed + ' de ' + rows.length : 'Validando…'}</p>}
     {rows.length > 0 && <>
-      <p role="status">{done ? completed - errors + ' altas pendientes de aprobación' : rows.length + ' registros'} · {errors} con observaciones</p>
+      <p role="status">{done ? rows.slice(0, completed).filter(row => !row.error).length + ' altas pendientes de aprobación' : rows.length + ' registros'} · {errors} con observaciones</p>
       <div className="table-wrap spaced" tabIndex={0} role="region" aria-label="Vista previa">
         <table><thead><tr><th>Fila</th><th>Nombre</th><th>Correo</th><th>Nivel</th><th>Resultado</th></tr></thead>
           <tbody>{rows.map((row, i) => <tr key={row.row}><td>{row.row}</td><td>{row.name} {row.username}</td><td>{row.email}</td>
@@ -116,7 +116,15 @@ export function InstructorImport({ levels, configured }: { levels: Pick<Level, '
 }
 
 function Temporary({ value, dismiss }: { value: string; dismiss: () => void }) {
-  return <div className="notice stack" role="status">
+  const notice = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const panel = notice.current?.closest('details')
+    if (!panel) return
+    const close = () => { if (!panel.open) dismiss() }
+    panel.addEventListener('toggle', close)
+    return () => panel.removeEventListener('toggle', close)
+  }, [dismiss])
+  return <div ref={notice} className="notice stack" role="status">
     <label>Contraseña temporal<input readOnly autoComplete="off" value={value} /></label>
     <small>Entrégala por un canal privado. No podrás volver a consultarla.</small>
     <button type="button" className="button secondary" onClick={dismiss}>Cerrar y ocultar</button>
@@ -128,19 +136,25 @@ export function PasswordControl({ target }: { target?: { id: string; revision: s
   const [busy, start] = useTransition()
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
-  const label = target ? 'Reiniciar contraseña' : 'Crear administrador KLAU'
+  const label = target ? 'Reiniciar contraseña' : 'Crear administrador'
   if (password) return <Temporary value={password} dismiss={() => { setPassword(''); router.refresh() }} />
   return <form className="stack spaced" onSubmit={event => {
     event.preventDefault()
+    const form = new FormData(event.currentTarget)
     if (!window.confirm(label + ' y exigir una contraseña nueva al ingresar. ¿Continuar?')) return
     start(async () => {
       try {
-        const result = target ? await restartPassword(target.id, target.revision, true) : await provision('KLAU', true)
+        const result = target ? await restartPassword(target.id, target.revision, true) : await createAdministrator(Object.fromEntries(form), true)
         setPassword('password' in result ? result.password : '')
         setError('error' in result ? result.error : '')
       } catch { setError('Comprueba la cuenta antes de reintentar.') }
     })
   }}>
+    {!target && <fieldset className="fields" disabled={busy}>
+      <label>Nombre<input name="name" minLength={2} maxLength={100} required /></label>
+      <label>Usuario<input name="username" autoComplete="off" minLength={3} maxLength={32} required /></label>
+      <small className="wide">Administrador secundario con acceso a la gestión de instructores, licencias y contenido.</small>
+    </fieldset>}
     <button className="button secondary" disabled={busy}>{busy ? 'Procesando…' : label}</button>
     {error && <p role="alert">{error}</p>}
   </form>

@@ -2,7 +2,7 @@ import { parse } from 'csv-parse/sync'
 import { z } from 'zod'
 
 export const username = z.string().trim().regex(/^[a-zA-Z0-9][a-zA-Z0-9._-]{2,31}$/)
-  .toUpperCase().refine(value => !['ANYMUZZ','KLAU'].includes(value))
+  .toUpperCase().refine(value => !['ANYMUZZ','ADMINBCM','KLAU'].includes(value))
 
 export const instructor = z.strictObject({
   name: z.string().trim().min(2).max(100).regex(/^[^\p{Cc}]+$/u),

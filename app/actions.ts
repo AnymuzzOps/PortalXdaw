@@ -70,7 +70,7 @@ export async function reset(form: FormData) {
   const admin = profile?.must_change_password ? authAdmin() : null
   if (!profile || (profile.must_change_password && !admin)) return result('/acceso', 'Vuelve a iniciar sesión o contacta con administración.')
   const { error } = await db.auth.updateUser({ password: input.data })
-  if (error) return result('/restablecer', 'No se pudo cambiar la contraseña. Solicita otro enlace.')
+  if (error) return result('/restablecer', 'Elige una contraseña distinta de la anterior. Si la sesión venció, vuelve a ingresar.')
   if (admin) {
     const { data } = await admin.rpc('complete_password_change', {
       account_id: user.id, expected_revision: profile.revision,
@@ -102,18 +102,25 @@ const adminProfile = z.object({
 })
 
 export async function manageProfile(form: FormData) {
-  const { db, user } = await requireAccount(true)
-  const path = form.get('section') === 'permisos' ? '/portal/admin/permisos' : '/portal/admin/instructores'
+  const { db, user, profile } = await requireAccount(true)
+  const section = form.get('section')
+  const path = '/portal/admin/' + (section === 'permisos' || section === 'administradores' ? section : 'instructores')
   const input = adminProfile.safeParse(Object.fromEntries(form))
   if (!input.success || input.data.id === user.id || form.get('confirm') !== 'on') return result(path, 'Revisa los campos. Tu cuenta se administra desde otra cuenta administradora.')
   const { id, revision, ...fields } = input.data
+  if (profile.username !== 'ANYMUZZ' && fields.role !== 'instructor') {
+    return result(path, 'Solo el administrador principal puede gestionar administradores.')
+  }
   // Directory reviews and older forms must not reset unrelated permissions.
   const access = form.get('edit_access') === 'yes' ? {
     can_video: form.get('can_video') === 'on',
     can_document: form.get('can_document') === 'on',
     can_exclusive: form.get('can_exclusive') === 'on',
   } : {}
-  const { error } = await db.from('profiles').update({ ...fields, ...access }).eq('id', id).eq('revision', revision).select('id').single()
+  const update = db.from('profiles').update({ ...fields, ...access }).eq('id', id).eq('revision', revision)
+  if (profile.username !== 'ANYMUZZ') update.eq('role', 'instructor')
+  const { error } = await update.select('id').single()
+  revalidatePath('/portal/admin/administradores')
   revalidatePath('/portal/admin/instructores')
   revalidatePath('/portal/admin/permisos')
   return result(path, error ? 'No se pudo guardar la cuenta. Recarga la página y revisa los cambios recientes.' : 'Cuenta actualizada.')
