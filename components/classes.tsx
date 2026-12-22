@@ -1,3 +1,4 @@
+import { ClassLocation } from './class-location'
 import Form from 'next/form'
 import { z } from 'zod'
 import { authorizeClasses, changeClass, saveClass } from '../app/classes'
@@ -13,6 +14,7 @@ type Teacher = {
 }
 type Occurrence = {
   id: string; revision: string; instructor_id: string; series_id: string | null
+  latitude?: number | null; longitude?: number | null
   title: string; description: string; modality: string; location: string; class_date: string
   start_time: string; duration_minutes: number; capacity: number; reserved_seats: number
   price_clp: number | null; listed: boolean; cancelled: boolean
@@ -37,11 +39,9 @@ function Editor({ row, teachers, selected, date }: {
         {teachers.filter(t => t.status === 'active').map(t => <option key={t.id} value={t.id}>{t.name} · {t.username}</option>)}
       </select></label>}
     <label>Nombre de la clase<input name="title" required minLength={2} maxLength={120} defaultValue={row?.title} /></label>
-    <label>Modalidad<select name="modality" defaultValue={row?.modality}>
-      <option value="presencial">Presencial</option><option value="online">Online</option>
-    </select></label>
+    <ClassLocation initial={row && { modality: row.modality, location: row.location,
+      ...('latitude' in row ? { latitude: row.latitude, longitude: row.longitude } : {}) }} />
     <label className="wide">Descripción pública<textarea name="description" maxLength={1200} defaultValue={row?.description} /></label>
-    <label className="wide">Ubicación · obligatoria y pública si es presencial<input name="location" maxLength={200} defaultValue={row?.location} /></label>
     <label>Fecha<input type="date" name="class_date" required min="2000-01-01" max="2100-12-31" defaultValue={row?.class_date ?? date} /></label>
     <label>Hora de inicio · Santiago<input type="time" name="start_time" required defaultValue={row?.start_time.slice(0,5)} /></label>
     <label>Duración en minutos<input name="duration_minutes" type="number" required min="1" max="1440" defaultValue={row?.duration_minutes} /></label>

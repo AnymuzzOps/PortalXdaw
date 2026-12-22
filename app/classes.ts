@@ -31,7 +31,20 @@ export async function saveClass(form: FormData) {
   const raw = Object.fromEntries(form)
   const parsed = fields.safeParse(raw)
   if (!parsed.success) finish('Revisa los campos. Las clases presenciales requieren ubicación.')
-  const entry = { ...parsed.data, listed: raw.listed === 'on' }
+  const point = parsed.data.modality === 'presencial' && (raw.latitude || raw.longitude)
+  // Omit new columns on legacy installations unless a point was explicitly entered.
+  let coordinates: { latitude?: number | null; longitude?: number | null } =
+    raw.map_fields === '1' ? { latitude: null, longitude: null } : {}
+  if (point) {
+    const decimal = z.string().trim().regex(/^[+-]?(?:\d+\.?\d*|\.\d+)$/).transform(Number)
+    const pair = z.object({
+      latitude: decimal.pipe(z.number().min(-90).max(90)),
+      longitude: decimal.pipe(z.number().min(-180).max(180)),
+    }).safeParse(raw)
+    if (!pair.success || raw.verified !== 'on') finish('Revisa y verifica ambas coordenadas en OpenStreetMap.')
+    coordinates = pair.data
+  }
+  const entry = { ...parsed.data, ...coordinates, listed: raw.listed === 'on' }
   const month = entry.class_date.slice(0, 7)
   const classes = db.from('classes')
   const write = async () => {
@@ -52,6 +65,7 @@ export async function saveClass(form: FormData) {
     return classes.insert(rows)
   }
   const { error } = await write()
+  if (point && error?.code === 'PGRST204') finish('El mapa requiere la migración 010. Puedes guardar sin coordenadas.', month)
   if (error) finish(error.code === '23505' ? 'El instructor ya tiene una clase a esa hora. No se guardaron cambios.'
     : 'No se pudo guardar. Revisa el horario, los cupos y los permisos, o recarga si hubo otros cambios.', month, raw.filter)
   finish(form.has('id') ? 'Clase actualizada.' : 'Programación guardada.', month, raw.filter)

@@ -7,6 +7,8 @@ const occurrence = z.object({
   description: z.string(), modality: z.enum(['presencial','online']), location: z.string(),
   starts_at: z.iso.datetime({ offset: true }), duration_minutes: z.number().int().positive(),
   capacity: z.number().int().positive(), available: z.number().int().nonnegative(),
+  latitude: z.number().min(-90).max(90).nullish(),
+  longitude: z.number().min(-180).max(180).nullish(),
   price_clp: z.number().int().nonnegative().nullable(),
 })
 
@@ -26,9 +28,12 @@ export async function publicClasses(request: Request, id?: string) {
   if (!url || !key) return unavailable()
   try {
     const db = createClient(url, key, { auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false } })
-    const { data, error } = await db.rpc('public_classes', {
+    const args = {
       profile_id: profile, occurrence_id: id ?? null, page_offset: id ? 0 : Number(offset),
-    })
+    }
+    const mapped = await db.rpc('public_mapped_classes', args)
+    const { data, error } = mapped.error?.code === 'PGRST202' || mapped.error?.code === '42883'
+      ? await db.rpc('public_classes', args) : mapped
     const result = z.array(occurrence).safeParse(data)
     if (error || !result.success) return unavailable()
     if (!id) return Response.json(result.data, { headers })
