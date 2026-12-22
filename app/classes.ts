@@ -66,7 +66,7 @@ export async function changeClass(form: FormData) {
   const { operation, month, id, revision } = input.data
   const query = operation === 'cancel' ? db.from('classes').update({ cancelled: true, listed: false }) : db.from('classes').delete()
   const { error } = await query.match({ id, revision }).select('id').single()
-  if (error) finish('No se pudo completar la operación. Revisa si la clase cambió o tiene cupos reservados.', month)
+  if (error) finish('No se pudo completar la operación. Revisa si la clase cambió o tiene reservas pendientes o confirmadas.', month)
   finish(operation === 'cancel' ? 'Clase cancelada.' : 'Clase eliminada.', month, form.get('filter'))
 }
 

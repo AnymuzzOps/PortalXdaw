@@ -11,7 +11,7 @@
 
 La fecha y la hora corresponden a Santiago de Chile. Se admite una sola clase o una serie semanal de hasta 52 fechas contando la primera. Las fechas de una serie se crean juntas, conservando la hora local. Un instructor no puede iniciar dos clases vigentes a la misma hora. La edición, cancelación y eliminación afectan solo a la fecha seleccionada. Las canceladas permanecen en el listado privado. La eliminación es definitiva.
 
-Cada fecha tiene un UUID estable. El campo `series_id` agrupa las repeticiones. El costo opcional se indica en pesos chilenos enteros. Dejarlo vacío significa precio sin informar y cero significa gratuito. No se procesan pagos ni reservas. Los cupos disponibles son la capacidad menos los cupos reservados, inicialmente cero reservas. Las cuentas del portal no pueden modificar directamente ese contador. La ubicación presencial y la descripción son públicas cuando se publica la clase. Nunca incluyas credenciales ni enlaces privados en la descripción.
+Cada fecha tiene un UUID estable. El campo `series_id` agrupa las repeticiones. El costo opcional se indica en pesos chilenos enteros. Dejarlo vacío significa precio sin informar y cero significa gratuito. La [Fase 4C](reservas.md) habilita las reservas sin pagos. Los cupos disponibles son la capacidad menos las plazas confirmadas. Las cuentas del portal no pueden modificar directamente ese contador. La ubicación presencial y la descripción son públicas cuando se publica la clase. Nunca incluyas credenciales ni enlaces privados en la descripción.
 
 ## API pública de lectura
 

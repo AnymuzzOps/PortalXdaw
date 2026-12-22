@@ -163,11 +163,13 @@ export async function Classes({ session, param }: {
             {row.location && <p>{row.location}</p>}
             <p>{row.capacity-row.reserved_seats} de {row.capacity} cupos disponibles {row.price_clp !== null && '· ' + row.price_clp.toLocaleString('es-CL',{ style:'currency', currency:'CLP' })}</p>
             {row.description && <p>{row.description}</p>}
+            {profile.reservations_enabled && <Link className="inline-link" href={'/portal/reservas?clase=' + row.id}>Ver reservas</Link>}
             {!row.cancelled && <details className="spaced"><summary>Editar clase</summary><Editor row={row} date={date} selected={selected} /></details>}
             <details className="spaced"><summary>{row.cancelled ? 'Eliminar' : 'Cancelar o eliminar'}</summary>
               <form action={changeClass} className="stack"><Identity row={row} />
                 <input type="hidden" name="month" value={month} />
                 {selected && <input type="hidden" name="filter" value={selected} />}
+                {profile.reservations_enabled && <small>Cancelar la clase cancela todas sus reservas. Al eliminar la clase se elimina también su historial de reservas canceladas.</small>}
                 <label>Acción<select name="operation">{!row.cancelled && <option value="cancel">Cancelar esta fecha</option>}<option value="delete">Eliminar definitivamente</option></select></label>
                 <label className="check"><input type="checkbox" name="confirm" required /> Confirmo la acción sobre esta fecha</label>
                 <SaveButton secondary>Confirmar</SaveButton>

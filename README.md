@@ -75,3 +75,7 @@ Usa un servicio compatible con Next.js en servidor, como Vercel o un contenedor 
 ## Mis clases
 
 Consulta la [guía de activación manual y API de clases](docs/clases.md) para aplicar `supabase/007_classes.sql` después de 006.
+
+## Reservas
+
+Tras la migración 007 sigue la [guía de reservas y API pública](docs/reservas.md) para aplicar manualmente `supabase/008_reservations.sql`.

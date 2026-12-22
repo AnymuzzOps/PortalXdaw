@@ -295,3 +295,7 @@ html:has(.shell) { scrollbar-gutter:stable; }
 .class-calendar a:hover,.class-calendar a[aria-current] { border-color:var(--orange); background:#ff720012; }
 @media (max-width:1050px) { .class-planner { grid-template-columns:minmax(0,1fr); } }
 @media (max-width:380px) { .dock:has(a:nth-child(7)) a { font-size:10px; } }
+@media (max-width:440px) {
+  .dock:has(a:nth-child(8)) { overflow-x:auto; }
+  .dock:has(a:nth-child(8)) a { min-width:54px; }
+}
