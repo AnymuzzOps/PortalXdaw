@@ -1,3 +1,4 @@
+import { Classes } from '../../../components/classes'
 import { permits } from '../../../lib/levels'
 import { preload } from 'react-dom'
 import { notFound } from 'next/navigation'
@@ -10,7 +11,7 @@ import { demoLicenses, demoProfile, demoResources, currentLicense } from '../../
 
 type Query = Record<string, string | string[] | undefined>
 const accessModes = ['acceso','registro','recuperar','restablecer','denegado']
-const pages = ['perfil','videos','documentos','licencias','admin']
+const pages = ['clases','perfil','videos','documentos','licencias','admin']
 const demoMembers = [
   { ...demoProfile, id: 'demo', role: 'instructor' },
   { id: 'demo2', name: 'Martina Reyes', role: 'instructor', status: 'pending', publication: 'private' },
@@ -34,6 +35,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if (!demo && !page) preload('/brand/comunidad.webp', { as: 'image', fetchPriority: 'high' })
   const session = demo ? null : await requireAccount(page === 'admin', !page || page === 'licencias')
   const profile = session?.profile || demoProfile
+  if (page === 'clases' && (!session || !('can_publish_classes' in profile))) notFound()
   const db = session?.db
   const kind = page === 'videos' ? 'video' : page === 'documentos' ? 'document' : null
   if (session && kind && !permits(profile, kind)) {
@@ -61,6 +63,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   return <>
     {param('mensaje') && <p role="status" className="notice">{param('mensaje')}</p>}
     {!page && <Dashboard profile={profile} license={currentLicense(licenses)} base={base} />}
+    {page === 'clases' && session && <Classes session={session} param={param} />}
     {page === 'perfil' && <ProfilePage profile={profile} demo={demo} email={session?.user.email} />}
     {(page === 'videos' || page === 'documentos') && <Library resources={resources} kind={page === 'videos' ? 'video' : 'document'} search={param('q')} category={param('categoria')} selected={param('recurso')} demo={demo} />}
     {page === 'licencias' && <Licenses licenses={licenses} />}

@@ -12,7 +12,7 @@ const profile = z.object({
   photo: link, social: link, socials: z.array(link).transform(values => values.filter(Boolean)),
 })
 
-function headersFor(request: Request) {
+export function headersFor(request: Request) {
   const headers = new Headers({ 'Cache-Control': 'no-store', Vary: 'Origin' })
   if (request.headers.get('origin') === website) {
     headers.set('Access-Control-Allow-Origin', website)

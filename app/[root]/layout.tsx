@@ -11,7 +11,7 @@ export default async function SectionLayout({ children, params }: {
 
   // This layout persists across sections. Each page still checks its own permissions.
   const profile = root === 'demo' ? demoProfile : (await requireAccount()).profile
-  return <Shell base={'/' + root} name={profile.name} admin={root === 'demo' || profile.role === 'admin'}>
+  return <Shell classes={'can_publish_classes' in profile} base={'/' + root} name={profile.name} admin={root === 'demo' || profile.role === 'admin'}>
     {children}
   </Shell>
 }

@@ -71,3 +71,7 @@ Las pruebas de navegación incluyen peticiones RSC con 750 ms de latencia simula
 ## Despliegue
 
 Usa un servicio compatible con Next.js en servidor, como Vercel o un contenedor Node. Define las variables de `.env.example` en el entorno y ejecuta `npm ci`, `npm run build` y `npm start`. En servicios con límites de solicitud inferiores a 21 MB, el límite del proveedor también aplica a las cargas. Para Docker se incluye un `Dockerfile` que escucha en el puerto 3000. Configura HTTPS, Auth y el origen real antes de abrir el acceso. Para el futuro dominio `portal.xdaw.cl`, configura DNS, certificados y las URLs de Auth cuando esté disponible.
+
+## Mis clases
+
+Consulta la [guía de activación manual y API de clases](docs/clases.md) para aplicar `supabase/007_classes.sql` después de 006.

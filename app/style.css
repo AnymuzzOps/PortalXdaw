@@ -287,3 +287,11 @@ html:has(.shell) { scrollbar-gutter:stable; }
 .levels td:first-child { min-width:230px; }
 .levels td:not(:first-child) { text-align:center; }
 .levels textarea { margin-top:6px; }
+
+.class-planner { display:grid; grid-template-columns:minmax(300px,2fr) minmax(0,3fr); align-items:start; gap:var(--gap); overflow-wrap:anywhere; }
+.class-calendar { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px; text-align:center; }
+.class-calendar a { display:grid; align-content:center; border:1px solid var(--line); border-radius:8px; min-height:49px; }
+.class-calendar strong { color:var(--orange); font-size:12px; }
+.class-calendar a:hover,.class-calendar a[aria-current] { border-color:var(--orange); background:#ff720012; }
+@media (max-width:1050px) { .class-planner { grid-template-columns:minmax(0,1fr); } }
+@media (max-width:380px) { .dock:has(a:nth-child(7)) a { font-size:10px; } }

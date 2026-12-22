@@ -3,7 +3,7 @@
 import { useRef, useEffect } from 'react'
 import { usePathname } from 'next/navigation'
 import Link from './portal-link'
-import { Activity, ArrowUpRight, CircleUserRound, Clapperboard, FileText, LayoutDashboard, LogIn, LogOut, Menu, ShieldCheck } from 'lucide-react'
+import { CalendarDays, Activity, ArrowUpRight, CircleUserRound, Clapperboard, FileText, LayoutDashboard, LogIn, LogOut, Menu, ShieldCheck } from 'lucide-react'
 import { logout } from '../app/actions'
 
 const navigation = [
@@ -12,6 +12,7 @@ const navigation = [
   ['/videos', 'Videos', Clapperboard],
   ['/documentos', 'Documentos', FileText],
   ['/licencias', 'Mi licencia', Activity],
+  ['/clases', 'Mis clases', CalendarDays],
   ['/admin', 'Administración', ShieldCheck],
 ] as const
 
@@ -19,17 +20,17 @@ export function Brand({ href = '/' }: { href?: string }) {
   return <Link href={href} className="brand"><img src="/brand/logo.webp" alt="XDAW" /><span>PORTAL DE<br />INSTRUCTORES</span></Link>
 }
 
-export function Shell({ children, base, admin, name }: {
-  children: React.ReactNode; base: string; admin: boolean; name: string
+export function Shell({ classes, children, base, admin, name }: {
+  classes: boolean; children: React.ReactNode; base: string; admin: boolean; name: string
 }) {
   const current = usePathname().slice(base.length)
   const mobile = useRef<HTMLDetailsElement>(null)
   useEffect(() => { mobile.current?.removeAttribute('open') }, [current])
   const demo = base === '/demo'
-  const compactLabels = ['', 'Perfil', '', 'Docs', 'Licencia', 'Admin']
-  const menu = (compact = false) => navigation.filter(([path]) => path !== '/admin' || admin).map(([path, label, Icon], index) => {
+  const compactLabels: Record<string,string> = { '/perfil': 'Perfil', '/documentos': 'Docs', '/licencias': 'Licencia', '/clases': 'Clases', '/admin': 'Admin' }
+  const menu = (compact = false) => navigation.filter(([path]) => (path !== '/admin' || admin) && (path !== '/clases' || classes)).map(([path, label, Icon]) => {
     const active = current === path || (path === '/admin' && current.startsWith('/admin/'))
-    return <Link key={path} href={base + path} onNavigate={() => mobile.current?.removeAttribute('open')} aria-current={active ? 'page' : undefined}><Icon size={18} aria-hidden="true" />{compact && compactLabels[index] || label}</Link>
+    return <Link key={path} href={base + path} onNavigate={() => mobile.current?.removeAttribute('open')} aria-current={active ? 'page' : undefined}><Icon size={18} aria-hidden="true" />{compact && compactLabels[path] || label}</Link>
   })
   return <div className="shell">
     <aside className="sidebar"><Brand href={base} /><nav aria-label="Principal">{menu()}</nav><div className="side-bottom">
