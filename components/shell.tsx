@@ -3,7 +3,7 @@
 import { useRef, useEffect } from 'react'
 import { usePathname } from 'next/navigation'
 import Link from './portal-link'
-import { Ticket, CalendarDays, Activity, ArrowUpRight, CircleUserRound, Clapperboard, FileText, LayoutDashboard, LogIn, LogOut, Menu, ShieldCheck } from 'lucide-react'
+import { ChartColumn, Ticket, CalendarDays, Activity, ArrowUpRight, CircleUserRound, Clapperboard, FileText, LayoutDashboard, LogIn, LogOut, Menu, ShieldCheck } from 'lucide-react'
 import { logout } from '../app/actions'
 
 const navigation = [
@@ -14,6 +14,7 @@ const navigation = [
   ['/licencias', 'Mi licencia', Activity],
   ['/clases', 'Mis clases', CalendarDays],
   ['/reservas', 'Reservas', Ticket],
+  ['/estadisticas', 'Estadísticas', ChartColumn],
   ['/admin', 'Administración', ShieldCheck],
 ] as const
 
@@ -29,7 +30,10 @@ export function Shell({ reservations, classes, children, base, admin, name }: {
   useEffect(() => { mobile.current?.removeAttribute('open') }, [current])
   const demo = base === '/demo'
   const compactLabels: Record<string,string> = { '/perfil': 'Perfil', '/documentos': 'Docs', '/licencias': 'Licencia', '/clases': 'Clases', '/admin': 'Admin' }
-  const menu = (compact = false) => navigation.filter(([path]) => (path !== '/admin' || admin) && (path !== '/clases' || classes) && (path !== '/reservas' || reservations)).map(([path, label, Icon]) => {
+  const menu = (compact = false) => navigation.filter(([path]) =>
+    (path !== '/admin' || admin) && (path !== '/clases' || classes) &&
+    (!['/reservas','/estadisticas'].includes(path) || reservations)
+  ).map(([path, label, Icon]) => {
     const active = current === path || (path === '/admin' && current.startsWith('/admin/'))
     return <Link key={path} href={base + path} onNavigate={() => mobile.current?.removeAttribute('open')} aria-current={active ? 'page' : undefined}><Icon size={18} aria-hidden="true" />{compact && compactLabels[path] || label}</Link>
   })
