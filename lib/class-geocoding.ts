@@ -1,55 +1,87 @@
+'use server'
+
+import { z } from 'zod'
+import { account } from './db'
+
 export type Point = { lat: number; lng: number }
 export type Suggestion = { address: string; point: Point }
+type Result = { places: Suggestion[] } | { error: 'session' | 'invalid' | 'limited' | 'timeout' | 'network' | 'provider' }
 
-// The public Photon instance is for occasional searches. Share the cooldown
-// between editors, never query on keystrokes or drag, and limit in-memory reuse.
+const point = z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) })
+const input = z.union([z.string().trim().min(4).max(200).regex(/^[^\p{Cc}]+$/u), point])
+const feature = z.object({
+  geometry: z.object({ type: z.literal('Point'), coordinates: z.array(z.number()).min(2) }),
+  properties: z.record(z.string(), z.unknown()),
+})
+
+// Occasional, explicit requests only. Share backoff within each server process.
 let nextSearch = 0
-const cache = new Map<string, Suggestion[]>()
+const cache = new Map<string, { expires: number; places: Suggestion[] }>()
 
-function parsePlace(feature: unknown): Suggestion | null {
-  if (!feature || typeof feature !== 'object') return null
-  const { geometry, properties } = feature as {
-    geometry?: { coordinates?: unknown }; properties?: Record<string, unknown>
-  }
-  if (!Array.isArray(geometry?.coordinates) || !properties) return null
+function parsePlace(value: unknown): Suggestion | null {
+  const parsed = feature.safeParse(value)
+  if (!parsed.success) return null
+  const { geometry, properties } = parsed.data
   const [lng, lat] = geometry.coordinates
-  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return null
+  if (!point.safeParse({ lat, lng }).success) return null
   const text = (key: string) => {
-    const value = properties[key]
-    return typeof value === 'string' ? value.trim() : ''
+    const field = properties[key]
+    return typeof field === 'string' || typeof field === 'number' ? String(field).trim() : ''
   }
+  if (text('countrycode').toUpperCase() !== 'CL') return null
   const road = text('street')
   const street = [road, text('housenumber')].filter(Boolean).join(' ')
-  const parts = [text('name') === road ? '' : text('name'), street, text('district'), text('city'), text('state'), text('country')]
+  const parts = [text('name') === road ? '' : text('name'), street, text('district'), text('city'), text('state')]
   const address = [...new Set(parts.filter(Boolean))].join(', ').slice(0, 200)
   return address ? { address, point: { lat, lng } } : null
 }
 
-export async function searchPlaces(query: string, signal: AbortSignal) {
-  const key = query.toLowerCase()
+export async function searchPlaces(value: string | Point): Promise<Result> {
+  const parsed = input.safeParse(value)
+  if (!parsed.success) return { error: 'invalid' }
+  const session = await account()
+  if (!session || session.profile.status !== 'active' || session.profile.must_change_password) {
+    return { error: 'session' }
+  }
+  const query = parsed.data
+  const url = typeof query === 'string'
+    ? new URL('https://photon.komoot.io/api')
+    : new URL('https://photon.komoot.io/reverse')
+  url.search = typeof query === 'string'
+    ? new URLSearchParams({ q: query.replace(/\s+/g, ' '), countrycode: 'CL', limit: '5' }).toString()
+    : new URLSearchParams({ lat: String(query.lat), lon: String(query.lng), radius: '0.15', limit: '1' }).toString()
+
+  const key = session.user.id + ':' + url.href.toLowerCase()
   const cached = cache.get(key)
-  if (cached) return cached
-  if (Date.now() < nextSearch) return null
+  if (cached && cached.expires > Date.now()) return { places: cached.places }
+  if (Date.now() < nextSearch) return { error: 'limited' }
   nextSearch = Date.now() + 2000
-  const params = new URLSearchParams({ q: query, limit: '5' })
-  const response = await fetch('https://photon.komoot.io/api/?' + params, {
-    credentials: 'omit', referrerPolicy: 'origin', signal,
-  })
-  if (response.status === 429) {
-    const retry = response.headers.get('Retry-After') || '60'
-    const until = /^\d+$/.test(retry) ? Date.now() + Number(retry)*1000 : Date.parse(retry)
-    nextSearch = Math.max(Date.now() + 60000, until || 0)
-    return null
+
+  const signal = AbortSignal.timeout(9000)
+  try {
+    const response = await fetch(url, {
+      signal, cache: 'no-store',
+      headers: { 'User-Agent': 'PortalXdaw/1.0 (+https://portal-xdaw.vercel.app/)', Accept: 'application/json' },
+    })
+    if (response.status === 429 || response.headers.has('retry-after') && !response.ok) {
+      const retry = response.headers.get('retry-after') || '60'
+      const until = /^\d+$/.test(retry) ? Date.now() + Number(retry)*1000 : Date.parse(retry)
+      nextSearch = Math.max(Date.now() + 60000, until || 0)
+      return { error: 'limited' }
+    }
+    if (!response.ok) {
+      console.warn('Photon HTTP', response.status)
+      return { error: 'provider' }
+    }
+    const data = await response.json()
+    if (!Array.isArray(data?.features)) return { error: 'provider' }
+    const places = data.features.slice(0,5).map(parsePlace).filter((item: Suggestion | null) => item !== null)
+    if (cache.size >= 40) cache.clear()
+    cache.set(key, { places, expires: Date.now() + 300000 })
+    return { places }
+  } catch (error) {
+    if (signal.aborted) return { error: 'timeout' }
+    if (error instanceof SyntaxError) return { error: 'provider' }
+    return { error: 'network' }
   }
-  if (!response.ok) throw Error('Geocoding unavailable')
-  const data = await response.json()
-  if (!Array.isArray(data?.features)) throw Error('Invalid geocoding response')
-  const matches: Suggestion[] = []
-  for (const feature of data.features.slice(0,5)) {
-    const place = parsePlace(feature)
-    if (place) matches.push(place)
-  }
-  if (cache.size >= 20) cache.clear()
-  cache.set(key, matches)
-  return matches
 }
