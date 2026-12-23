@@ -1,20 +1,20 @@
-'use server'
+import 'server-only'
 
 import { z } from 'zod'
 import { account } from './db'
 
 export type Point = { lat: number; lng: number }
 export type Suggestion = { address: string; point: Point }
-type Result = { places: Suggestion[] } | { error: 'session' | 'invalid' | 'limited' | 'timeout' | 'network' | 'provider' }
+export type Result = { places: Suggestion[] } | { error: 'session' | 'invalid' | 'limited' | 'timeout' | 'network' | 'provider' }
 
 const point = z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) })
-const input = z.union([z.string().trim().min(4).max(200).regex(/^[^\p{Cc}]+$/u), point])
+const input = z.union([z.string().trim().min(3).max(200).regex(/^[^\p{Cc}]+$/u), point])
 const feature = z.object({
   geometry: z.object({ type: z.literal('Point'), coordinates: z.array(z.number()).min(2) }),
   properties: z.record(z.string(), z.unknown()),
 })
 
-// Occasional, explicit requests only. Share backoff within each server process.
+// Throttle searches and marker lookups. Share backoff within each server process.
 let nextSearch = 0
 const cache = new Map<string, { expires: number; places: Suggestion[] }>()
 
@@ -36,7 +36,7 @@ function parsePlace(value: unknown): Suggestion | null {
   return address ? { address, point: { lat, lng } } : null
 }
 
-export async function searchPlaces(value: string | Point): Promise<Result> {
+export async function searchPlaces(value: unknown, cancellation: AbortSignal): Promise<Result> {
   const parsed = input.safeParse(value)
   if (!parsed.success) return { error: 'invalid' }
   const session = await account()
@@ -54,10 +54,11 @@ export async function searchPlaces(value: string | Point): Promise<Result> {
   const key = session.user.id + ':' + url.href.toLowerCase()
   const cached = cache.get(key)
   if (cached && cached.expires > Date.now()) return { places: cached.places }
+  cancellation.throwIfAborted()
   if (Date.now() < nextSearch) return { error: 'limited' }
   nextSearch = Date.now() + 2000
 
-  const signal = AbortSignal.timeout(9000)
+  const signal = AbortSignal.any([cancellation, AbortSignal.timeout(9000)])
   try {
     const response = await fetch(url, {
       signal, cache: 'no-store',

@@ -3,7 +3,7 @@
 import dynamic from 'next/dynamic'
 import { MapPin, Search } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { searchPlaces, type Point, type Suggestion } from '../lib/class-geocoding'
+import type { Result, Point, Suggestion } from '../lib/class-geocoding'
 import styles from './class-location.module.css'
 
 const ClassMap = dynamic(() => import('./class-map'), {
@@ -34,16 +34,18 @@ export function ClassLocation({ initial }: { initial?: Place }) {
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
   const addressPoint = useRef(point)
-  const request = useRef(0)
+  const request = useRef<AbortController | null>(null)
+  const nextLookup = useRef(0)
+  const cache = useRef(new Map<string, { expires: number; places: Suggestion[] }>())
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   useEffect(() => () => {
-    request.current++
+    request.current?.abort()
     if (timer.current) clearTimeout(timer.current)
   }, [])
 
   // A late response must never overwrite a newer address or a manual selection.
   function clearSearch() {
-    request.current++
+    request.current?.abort()
     if (timer.current) clearTimeout(timer.current)
     setBusy(false)
     setResults([])
@@ -51,12 +53,20 @@ export function ClassLocation({ initial }: { initial?: Place }) {
   }
 
   async function lookup(value: string | Point) {
-    const id = request.current
+    const controller = new AbortController()
+    request.current = controller
+    nextLookup.current = Date.now() + 2100
     const reverse = typeof value !== 'string'
     setBusy(true)
     try {
-      const result = await searchPlaces(value)
-      if (id !== request.current) return
+      const response = await fetch('/portal/geocoding', {
+        method: 'POST', signal: controller.signal,
+        headers: { 'Content-Type': 'application/json', 'X-Class-Location': '1' },
+        body: JSON.stringify(value),
+      })
+      if (!response.ok) throw new Error('Geocoding request failed')
+      const result: Result = await response.json()
+      if (controller.signal.aborted) return
       if (reverse) {
         if ('error' in result) return setMessage(messages[result.error] + ' Se conservó el marcador.')
         const nearest = result.places[0]
@@ -69,23 +79,35 @@ export function ClassLocation({ initial }: { initial?: Place }) {
           setMessage('Marcador conservado. No se encontró una dirección cercana. Revísala manualmente.')
         }
       } else if ('error' in result) setMessage(messages[result.error])
-      else if (!result.places.length) setMessage('Sin coincidencias en Chile. Añade la comuna y la ciudad o usa el mapa.')
-      else setResults(result.places)
+      else {
+        if (cache.current.size >= 40) cache.current.clear()
+        cache.current.set(value.toLowerCase(), { expires: Date.now() + 300000, places: result.places })
+        showResults(result.places)
+      }
     } catch {
-      if (id === request.current) setMessage('No se pudo contactar con el portal. Puedes ajustar la ubicación manualmente.')
+      if (!controller.signal.aborted) setMessage('No se pudo contactar con el portal. Puedes ajustar la ubicación manualmente.')
     } finally {
-      if (id === request.current) setBusy(false)
+      if (!controller.signal.aborted) setBusy(false)
     }
   }
 
-  function search() {
-    if (busy) return
+  function showResults(places: Suggestion[]) {
+    setResults(places)
+    if (!places.length) setMessage('Sin coincidencias en Chile. Añade la comuna y la ciudad o usa el mapa.')
+  }
+
+  function search(text: string, automatic = false) {
+    if (!automatic && busy) return
     clearSearch()
-    if (address.trim().length < 4) {
-      setMessage('Escribe al menos cuatro caracteres para buscar.')
+    const query = text.trim().replace(/\s+/g, ' ')
+    if (query.length < 3) {
+      if (!automatic) setMessage('Escribe al menos tres caracteres para buscar.')
       return
     }
-    void lookup(address.trim())
+    const cached = cache.current.get(query.toLowerCase())
+    if (cached && cached.expires > Date.now()) return showResults(cached.places)
+    const delay = Math.max(automatic ? 600 : 0, nextLookup.current - Date.now())
+    timer.current = setTimeout(() => void lookup(query), delay)
   }
 
   function placePin(position: Point, fromSearch = false) {
@@ -121,7 +143,9 @@ export function ClassLocation({ initial }: { initial?: Place }) {
         <label>Dirección de la clase
           <input name="location" required maxLength={200} value={address} autoComplete="off"
             placeholder="Calle, número, comuna y ciudad" onChange={event => {
-              clearSearch()
+              if (event.target.value.trim().replace(/\s+/g, ' ').toLowerCase() !== address.trim().replace(/\s+/g, ' ').toLowerCase()) {
+                search(event.target.value, true)
+              }
               addressPoint.current = event.target.value.trim() ? point : null
               setAddress(event.target.value)
               setVerified(false)
@@ -129,11 +153,11 @@ export function ClassLocation({ initial }: { initial?: Place }) {
             }} onKeyDown={event => {
               if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
                 event.preventDefault()
-                void search()
+                search(address)
               }
             }} />
         </label>
-        <button type="button" className="button secondary" disabled={busy} onClick={search}>
+        <button type="button" className="button secondary" disabled={busy} onClick={() => search(address)}>
           <Search size={16} aria-hidden="true" />{busy ? 'Buscando…' : 'Buscar'}
         </button>
       </div>
