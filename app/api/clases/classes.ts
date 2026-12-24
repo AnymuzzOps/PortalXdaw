@@ -7,9 +7,13 @@ const occurrence = z.object({
   description: z.string(), modality: z.enum(['presencial','online']), location: z.string(),
   starts_at: z.iso.datetime({ offset: true }), duration_minutes: z.number().int().positive(),
   capacity: z.number().int().positive(), available: z.number().int().nonnegative(),
-  latitude: z.number().min(-90).max(90).nullish(),
-  longitude: z.number().min(-180).max(180).nullish(),
   price_clp: z.number().int().nonnegative().nullable(),
+})
+
+const pin = occurrence.pick({ id: true, public_id: true, location: true }).extend({
+  modality: z.literal('presencial'),
+  latitude: z.number().min(-90).max(90),
+  longitude: z.number().min(-180).max(180),
 })
 
 export async function publicClasses(request: Request, id?: string) {
@@ -31,13 +35,34 @@ export async function publicClasses(request: Request, id?: string) {
     const args = {
       profile_id: profile, occurrence_id: id ?? null, page_offset: id ? 0 : Number(offset),
     }
-    const mapped = await db.rpc('public_mapped_classes', args)
-    const { data, error } = mapped.error?.code === 'PGRST202' || mapped.error?.code === '42883'
-      ? await db.rpc('public_classes', args) : mapped
+    // Use the same publication and availability rules as booking_available.
+    const { data, error } = await db.rpc('public_classes', args)
     const result = z.array(occurrence).safeParse(data)
     if (error || !result.success) return unavailable()
-    if (!id) return Response.json(result.data, { headers })
-    const row = result.data.find(item => item.id === id.toLowerCase())
+
+    // Optional map data must never decide which classes can be listed or booked.
+    const pins = new Map<string, z.infer<typeof pin>>()
+    if (result.data.some(item => item.modality === 'presencial')) {
+      try {
+        const mapped = await db.rpc('public_mapped_classes', args).abortSignal(AbortSignal.timeout(3000))
+        if (!mapped.error && Array.isArray(mapped.data)) {
+          for (const item of mapped.data) {
+            const point = pin.safeParse(item)
+            if (point.success) pins.set(point.data.id, point.data)
+          }
+        }
+      } catch {
+        // Keep the public schedule available if the map request times out.
+      }
+    }
+    const classes = result.data.map(item => {
+      const point = pins.get(item.id)
+      if (!point || item.modality !== 'presencial' || point.public_id !== item.public_id ||
+          point.location !== item.location) return item
+      return { ...item, latitude: point.latitude, longitude: point.longitude }
+    })
+    if (!id) return Response.json(classes, { headers })
+    const row = classes.find(item => item.id === id.toLowerCase())
     return row ? Response.json(row, { headers }) : fail(404, 'Clase no encontrada')
   } catch {
     return unavailable()
