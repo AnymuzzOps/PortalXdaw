@@ -26,6 +26,7 @@ export function Shell({ reservations, classes, children, base, admin, name }: {
   reservations: boolean; classes: boolean; children: React.ReactNode; base: string; admin: boolean; name: string
 }) {
   const current = usePathname().slice(base.length)
+  const section = navigation.find(([path]) => path === current || (path === '/admin' && current.startsWith('/admin/')))?.[1]
   const mobile = useRef<HTMLDetailsElement>(null)
   useEffect(() => { mobile.current?.removeAttribute('open') }, [current])
   const demo = base === '/demo'
@@ -44,13 +45,13 @@ export function Shell({ reservations, classes, children, base, admin, name }: {
     </div></aside>
     <div className="workspace">
       <header className="topbar">
-        <div className="desktop-crumb">Portal XDAW <span>/</span> {navigation.find(([path]) => path === current || (path === '/admin' && current.startsWith('/admin/')))?.[1]}</div>
+        <div className="desktop-crumb">Portal XDAW <span>/</span> <strong>{section}</strong></div>
         <details className="mobile-menu" ref={mobile} onKeyDown={event => {
           if (event.key === 'Escape') {
             event.currentTarget.open = false
             event.currentTarget.querySelector('summary')?.focus()
           }
-        }}><summary><Menu size={22} /> Menú</summary><nav aria-label="Principal móvil">{menu()}{demo ? <Link href="/acceso">Iniciar sesión</Link> : <form action={logout}><button className="quiet">Cerrar sesión</button></form>}</nav></details>
+        }}><summary><Menu size={22} /><span className="menu-label">Menú</span> {section}</summary><nav aria-label="Principal móvil">{menu()}{demo ? <Link href="/acceso">Iniciar sesión</Link> : <form action={logout}><button className="quiet">Cerrar sesión</button></form>}</nav></details>
         <div className="top-account">{demo && <span className="tag cyan">Modo demostración</span>}<Link className="avatar" href={base + '/perfil'} aria-label={'Perfil de ' + name}>{name.split(' ').slice(0, 2).map(word => word[0]).join('')}</Link></div>
       </header>
       <main className="content" id="contenido">{children}</main>
