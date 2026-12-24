@@ -1,7 +1,10 @@
-import type { Metadata } from 'next'
+import type { Metadata, Viewport } from 'next'
 import './style.css'
 
+export const viewport: Viewport = { themeColor: '#1C1C1C' }
+
 export const metadata: Metadata = {
+  icons: { icon: { url: '/brand/xdaw-logo.webp', type: 'image/webp' } },
   title: 'Portal de Instructores | XDAW',
   description: 'Espacio oficial de instructores de Exotic Dance Workout.',
 }

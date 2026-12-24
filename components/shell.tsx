@@ -19,7 +19,7 @@ const navigation = [
 ] as const
 
 export function Brand({ href = '/' }: { href?: string }) {
-  return <Link href={href} className="brand"><img src="/brand/logo.webp" alt="XDAW" /><span>PORTAL DE<br />INSTRUCTORES</span></Link>
+  return <Link href={href} className="brand"><img src="/brand/xdaw-logo.webp" alt="XDAW" width={1636} height={336} /></Link>
 }
 
 export function Shell({ reservations, classes, children, base, admin, name }: {
@@ -45,14 +45,15 @@ export function Shell({ reservations, classes, children, base, admin, name }: {
     </div></aside>
     <div className="workspace">
       <header className="topbar">
-        <div className="desktop-crumb">Portal XDAW <span>/</span> <strong>{section}</strong></div>
+        <Brand href={base} />
+        <div className="desktop-crumb">Portal <span>/</span> <strong>{section}</strong></div>
         <details className="mobile-menu" ref={mobile} onKeyDown={event => {
           if (event.key === 'Escape') {
             event.currentTarget.open = false
             event.currentTarget.querySelector('summary')?.focus()
           }
-        }}><summary><Menu size={22} /><span className="menu-label">Menú</span> {section}</summary><nav aria-label="Principal móvil">{menu()}{demo ? <Link href="/acceso">Iniciar sesión</Link> : <form action={logout}><button className="quiet">Cerrar sesión</button></form>}</nav></details>
-        <div className="top-account">{demo && <span className="tag cyan">Modo demostración</span>}<Link className="avatar" href={base + '/perfil'} aria-label={'Perfil de ' + name}>{name.split(' ').slice(0, 2).map(word => word[0]).join('')}</Link></div>
+        }}><summary><Menu size={22} /><span className="menu-label">Menú</span> <span className="section-name">{section}</span></summary><nav aria-label="Principal móvil">{menu()}{demo ? <Link href="/acceso">Iniciar sesión</Link> : <form action={logout}><button className="quiet">Cerrar sesión</button></form>}</nav></details>
+        <div className="top-account">{demo && <span className="tag turquoise">Modo demostración</span>}<Link className="avatar" href={base + '/perfil'} aria-label={'Perfil de ' + name}>{name.split(' ').slice(0, 2).map(word => word[0]).join('')}</Link></div>
       </header>
       <main className="content" id="contenido">{children}</main>
       <footer>© {new Date().getFullYear()} XDAW <a href="mailto:contacto@xdaw.cl">Soporte</a></footer>

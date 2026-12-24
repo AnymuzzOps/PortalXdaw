@@ -155,7 +155,7 @@ export async function Classes({ session, param }: {
           const visible = row.listed && canPublish(instructor) && !past
           return <article key={row.revision} className="panel form-panel">
             <div className="section-top"><strong>{row.class_date.split('-').reverse().join('/')} · {row.start_time.slice(0,5)}</strong>
-              <span className={'tag ' + (visible && !row.cancelled ? 'cyan' : 'orange')}>{row.cancelled ? 'Cancelada' : past ? 'Pasada' : visible ? 'Pública' : 'Privada'}</span>
+              <span className={'tag ' + (visible && !row.cancelled ? 'turquoise' : 'mustard')}>{row.cancelled ? 'Cancelada' : past ? 'Pasada' : visible ? 'Pública' : 'Privada'}</span>
             </div>
             <h2>{row.title}</h2>
             {admin && <p>{instructor?.name}</p>}

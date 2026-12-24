@@ -43,9 +43,9 @@ export async function Statistics({ session }: { session: Awaited<ReturnType<type
   const percent = ratio.toLocaleString('es-CL', { style: 'percent', maximumFractionDigits: 1 })
   const total = stats.pending + stats.confirmed + stats.cancelled
   const states = [
-    ['Pendientes', stats.pending, 'orange'],
-    ['Confirmadas', stats.confirmed, 'cyan'],
-    ['Canceladas', stats.cancelled, 'magenta'],
+    ['Pendientes', stats.pending, 'mustard'],
+    ['Confirmadas', stats.confirmed, 'turquoise'],
+    ['Canceladas', stats.cancelled, 'red'],
   ] as const
   return <>
     <Heading title="Estadísticas" description={admin ? 'Resumen global de todos los instructores.' : 'Resumen de tus clases y reservas.'} />
@@ -56,17 +56,17 @@ export async function Statistics({ session }: { session: Awaited<ReturnType<type
         </div>
         <p>Clases futuras, sin incluir las canceladas.</p>
         <div className={styles.metrics}>
-          <Metric label="Clases programadas" value={stats.scheduled} icon={CalendarDays} tone="orange" />
-          <Metric label="Cupos ocupados" value={stats.occupied} icon={CircleCheck} tone="cyan" />
-          <Metric label="Cupos disponibles" value={stats.capacity-stats.occupied} icon={Ticket} tone="magenta" />
-          {admin && stats.active_instructors !== null && <Metric label="Instructores activos" value={stats.active_instructors} icon={Users} tone="orange" />}
+          <Metric label="Clases programadas" value={stats.scheduled} icon={CalendarDays} tone="mustard" />
+          <Metric label="Cupos ocupados" value={stats.occupied} icon={CircleCheck} tone="turquoise" />
+          <Metric label="Cupos disponibles" value={stats.capacity-stats.occupied} icon={Ticket} tone="red" />
+          {admin && stats.active_instructors !== null && <Metric label="Instructores activos" value={stats.active_instructors} icon={Users} tone="mustard" />}
         </div>
       </section>
       <div className={styles.charts}>
         <section className="panel form-panel">
           <h2>Ocupación</h2>
           {stats.capacity ? <div className={styles.occupancy}>
-            <div className={styles.ring} style={{ background: 'conic-gradient(var(--orange) ' + ratio*360 + 'deg, var(--line) 0)' }}>
+            <div className={styles.ring} style={{ background: 'conic-gradient(var(--mustard) ' + ratio*360 + 'deg, var(--line) 0)' }}>
               <strong>{percent}</strong>
             </div>
             <div><strong>{number.format(stats.occupied)} de {number.format(stats.capacity)} cupos</strong>
@@ -87,7 +87,7 @@ export async function Statistics({ session }: { session: Awaited<ReturnType<type
         </section>
       </div>
       <section className={'panel form-panel ' + styles.next}>
-        <span className="tag orange">Próxima clase</span>
+        <span className="tag mustard">Próxima clase</span>
         {next ? <>
           <h2>{next.title}</h2>
           {admin && next.instructor && <p>{next.instructor}</p>}

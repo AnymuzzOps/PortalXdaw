@@ -10,9 +10,9 @@ export type Resource = { id: string; kind: string; title: string; category: stri
 export type Profile = { username?: string; level?: { name: string; description: string }; name: string; status: string; publication: string; phone: string; city: string; region: string; specialties: string; bio: string; venue: string; social: string; social_2?: string; social_3?: string; photo: string }
 
 export function StatusTag({ status, children }: { status: string; children?: React.ReactNode }) {
-  const tone = status === 'Vigente' ? 'cyan' : ['active', 'published'].includes(status) ? 'success'
-    : ['pending', 'requested', 'Programada', 'Próxima a vencer'].includes(status) ? 'orange'
-    : ['suspended', 'Vencida', 'Inactiva'].includes(status) ? 'magenta' : 'neutral'
+  const tone = status === 'Vigente' ? 'turquoise' : ['active', 'published'].includes(status) ? 'success'
+    : ['pending', 'requested', 'Programada', 'Próxima a vencer'].includes(status) ? 'mustard'
+    : ['suspended', 'Vencida', 'Inactiva'].includes(status) ? 'red' : 'neutral'
   return <span className={'tag ' + tone}>{children ?? status}</span>
 }
 
@@ -61,7 +61,7 @@ export function Dashboard({ profile, license, base }: { profile: Profile; licens
     <div className="overview">
       <Link className="panel license-panel" href={base + '/licencias'} aria-label="Ver mi licencia">
         <div className="card-top">
-          <div className="identity"><span className="iconbox orange"><ShieldCheck size={24} /></span>
+          <div className="identity"><span className="iconbox mustard"><ShieldCheck size={24} /></span>
             <div><h2>Licencia XDAW</h2><p>{license?.type || 'Aún no tienes una licencia asignada.'}</p></div>
           </div>
           <StatusTag status={license ? licenseStatus(license) : 'Sin licencia'} />
@@ -78,10 +78,10 @@ export function Dashboard({ profile, license, base }: { profile: Profile; licens
     <section className="quick-section"><h2>Accesos rápidos y novedades</h2>
       <div className="split">
       <div className="quick-grid">
-        <Link className="panel quick" href={base + '/videos'}><span className="iconbox magenta"><Clapperboard size={22} /></span><span><strong>Biblioteca audiovisual</strong><small>Videos exclusivos para instructores</small></span><ArrowUpRight size={18} /></Link>
-        <Link className="panel quick" href={base + '/documentos'}><span className="iconbox cyan"><FileText size={22} /></span><span><strong>Biblioteca documental</strong><small>Manuales, guías y material educativo</small></span><ArrowUpRight size={18} /></Link>
+        <Link className="panel quick" href={base + '/videos'}><span className="iconbox red"><Clapperboard size={22} /></span><span><strong>Biblioteca audiovisual</strong><small>Videos exclusivos para instructores</small></span><ArrowUpRight size={18} /></Link>
+        <Link className="panel quick" href={base + '/documentos'}><span className="iconbox turquoise"><FileText size={22} /></span><span><strong>Biblioteca documental</strong><small>Manuales, guías y material educativo</small></span><ArrowUpRight size={18} /></Link>
       </div>
-      <section className="panel news"><span className="iconbox orange"><Megaphone size={21} /></span><div><span className="eyebrow">Comunicado</span><h3>Novedades XDAW</h3><p>{base === '/demo' ? 'Ejemplo de comunicación: consulta el material de apoyo para planificar tus clases.' : 'No hay comunicados nuevos.'}</p></div></section>
+      <section className="panel news"><span className="iconbox mustard"><Megaphone size={21} /></span><div><span className="eyebrow">Comunicado</span><h3>Novedades XDAW</h3><p>{base === '/demo' ? 'Ejemplo de comunicación: consulta el material de apoyo para planificar tus clases.' : 'No hay comunicados nuevos.'}</p></div></section>
       </div>
     </section>
   </>
@@ -101,7 +101,7 @@ export function ProfilePage({ profile, demo, email }: { profile: Profile; demo: 
         <div className="section-top">Estado en directorio <StatusTag status={profile.publication}>{publication[profile.publication]}</StatusTag></div>
         <Identity profile={profile} />
         {profile.level && profile.level.name && <div>
-          <span className="tag orange">{profile.level.name}</span>
+          <span className="tag mustard">{profile.level.name}</span>
           {profile.level.description && <p>{profile.level.description}</p>}
         </div>}
         {profile.bio && <p>{profile.bio}</p>}
@@ -145,7 +145,7 @@ export function Library({ resources, kind, search, category, selected, demo }: {
     <div className={videos ? 'video-grid' : 'stack'}>{filtered.map(item => {
       const DocIcon = /manual/i.test(item.category) ? BookOpen : /guía|guia/i.test(item.category) ? CalendarCheck : FileText
       return <article className={'panel resource ' + (videos ? '' : 'document')} key={item.id}>
-      {videos ? <div className="thumbnail">{item.image && <img loading="lazy" src={item.image} alt="" />}<span className="play"><Play size={20} /></span></div> : <span className={'iconbox ' + (DocIcon === BookOpen ? 'orange' : DocIcon === CalendarCheck ? 'cyan' : 'magenta')}><DocIcon size={26} /></span>}
+      {videos ? <div className="thumbnail">{item.image && <img loading="lazy" src={item.image} alt="" />}<span className="play"><Play size={20} /></span></div> : <span className={'iconbox ' + (DocIcon === BookOpen ? 'mustard' : DocIcon === CalendarCheck ? 'turquoise' : 'red')}><DocIcon size={26} /></span>}
       <div className="resource-copy"><span className="eyebrow">{item.category}{!videos && <small>PDF</small>}</span><h2>{item.title}</h2><p>{item.description}</p>
         <Link className="inline-link" href={itemLink(item.id)} aria-label={(videos ? 'Ver video: ' : 'Vista previa: ') + item.title}>{videos ? 'Ver video' : 'Vista previa'} <ArrowRight size={16} /></Link></div>
     </article>})}</div>

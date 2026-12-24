@@ -101,7 +101,7 @@ export async function Reservations({ session, param }: {
         const canConfirm = row.status === 'pending' && row.participants <= free
         return <article className={'panel form-panel ' + (row.status === 'pending' ? styles.pending : '')} key={row.code + row.status}>
           <div className="section-top">
-            <span className={'tag ' + (row.status === 'confirmed' ? 'cyan' : row.status === 'pending' ? 'orange' : '')}>
+            <span className={'tag ' + (row.status === 'confirmed' ? 'turquoise' : row.status === 'pending' ? 'mustard' : '')}>
               {row.status === 'pending' && <Clock3 size={14} aria-hidden="true" />}{labels[row.status]}
             </span>
             <strong>{slot.class_date.split('-').reverse().join('/')} · {slot.start_time.slice(0,5)}</strong>
