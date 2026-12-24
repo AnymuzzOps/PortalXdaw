@@ -88,7 +88,7 @@ footer a:hover { color:var(--ink); }
   position:relative; isolation:isolate; overflow:hidden; display:flex; align-items:center;
   background:var(--side); border-radius:var(--radius); padding:clamp(24px,4vw,56px);
 }
-.hero::before { content:''; position:absolute; z-index:-1; inset:0; background:linear-gradient(90deg,color-mix(in srgb,var(--black) 98%,transparent),color-mix(in srgb,var(--black) 74%,transparent) 45%,color-mix(in srgb,var(--black) 3%,transparent) 90%),url('/brand/comunidad.webp') center 42%/cover; }
+.hero::before { content:''; position:absolute; z-index:-1; inset:0; background:linear-gradient(90deg,color-mix(in srgb,var(--black) 98%,transparent),color-mix(in srgb,var(--black) 74%,transparent) 45%,color-mix(in srgb,var(--black) 3%,transparent) 90%),url('/brand/comunidad.webp') right top/cover; }
 .hero-copy { max-width:580px; }
 .hero h1 { margin:14px 0 16px; font-size:clamp(42px,5.2vw,76px); }
 .hero p { max-width:420px; color:var(--ink); margin-bottom:24px; }
@@ -345,7 +345,7 @@ html { scroll-padding-top:82px; }
   .topbar { min-height:58px; }
 
   .hero { min-height:340px; padding:22px; align-items:end; }
-  .hero::before { background:linear-gradient(0deg,color-mix(in srgb,var(--black) 98%,transparent) 5%,color-mix(in srgb,var(--black) 72%,transparent) 65%,color-mix(in srgb,var(--black) 21%,transparent)),url('/brand/comunidad.webp') center/cover; }
+  .hero::before { background:linear-gradient(0deg,color-mix(in srgb,var(--black) 98%,transparent) 5%,color-mix(in srgb,var(--black) 72%,transparent) 65%,color-mix(in srgb,var(--black) 21%,transparent)),url('/brand/comunidad.webp') right top/cover; }
   .library-grid,.fields,.access-layout { grid-template-columns:minmax(0,1fr); }
   .filters { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
   .filters .button { grid-column:1/-1; }
