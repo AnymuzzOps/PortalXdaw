@@ -21,7 +21,7 @@ export const sections = [
   ['contenido', 'Contenido', 'Videos, documentos y permisos de acceso.'],
   ['permisos', 'Permisos', 'Niveles, accesos y roles de cuenta.'],
   ['directorio', 'Directorio público', 'Revisión y aprobación de perfiles.'],
-  ['pagos', 'Pagos', 'Espacio reservado para la gestión administrativa.'],
+  ['pagos', 'Pagos', 'Configura pasarelas y consulta los cobros de prueba.'],
 ] as const
 export type Member = Partial<Access> & { username?: string; level_id?: number; email?: string; id: string; revision?: string; name: string; status: string; role: string; publication: string; city?: string; region?: string; specialties?: string; venue?: string; bio?: string; social?: string; social_2?: string; social_3?: string; photo?: string }
 type AdminLicense = License & { instructor_id: string }
@@ -72,8 +72,8 @@ function ContentForm({ row, demo }: { row?: AdminResource; demo: boolean }) {
     </fieldset></form>}</>
 }
 
-export function Admin({ view, owner, levels, base, section, members, licenses, resources, search, filter }: {
-  view?: string; owner?: boolean; levels: Level[]; base: string; section?: string; members: Member[]; licenses: AdminLicense[]; resources: AdminResource[]; search: string; filter: string
+export function Admin({ payments, view, owner, levels, base, section, members, licenses, resources, search, filter }: {
+  payments?: React.ReactNode; view?: string; owner?: boolean; levels: Level[]; base: string; section?: string; members: Member[]; licenses: AdminLicense[]; resources: AdminResource[]; search: string; filter: string
 }) {
   const demo = base === '/demo'
   const matches = (value: string) => value.toLocaleLowerCase('es').includes(search.toLocaleLowerCase('es'))
@@ -91,7 +91,7 @@ export function Admin({ view, owner, levels, base, section, members, licenses, r
       return <Link className="panel admin-tile" key={slug} href={base + '/admin/' + slug}><div className="card-top"><span className="iconbox"><Icon /></span><ArrowUpRight size={20} /></div><h2>{label}</h2><p>{description}</p></Link>
     })}</div> : section === 'licencias' ?
       <LicenseAdmin members={members} licenses={licenses} demo={demo} view={view} search={search} filter={filter} />
-    : section === 'pagos' ? <p className="panel empty">No hay operaciones de pago configuradas.</p> : <>
+    : section === 'pagos' ? payments || <p className="panel empty">Pagos no disponibles en la demostración.</p> : <>
       {!demo && section === 'instructores' && <InstructorImport configured={Boolean(process.env.SUPABASE_SECRET_KEY)}
         levels={levels.map(({ id, name }) => ({ id, name }))} />}
       {owner && administrators && <div className="section-top"><DrawerAction create label="Nuevo administrador"><PasswordControl /></DrawerAction></div>}

@@ -3,7 +3,7 @@
 import { useRef, useEffect } from 'react'
 import { usePathname } from 'next/navigation'
 import Link from './portal-link'
-import { ChartColumn, Ticket, CalendarDays, Activity, ArrowUpRight, CircleUserRound, Clapperboard, FileText, LayoutDashboard, LogIn, LogOut, Menu, ShieldCheck } from 'lucide-react'
+import { Wallet, ChartColumn, Ticket, CalendarDays, Activity, ArrowUpRight, CircleUserRound, Clapperboard, FileText, LayoutDashboard, LogIn, LogOut, Menu, ShieldCheck } from 'lucide-react'
 import { logout } from '../app/actions'
 
 const navigation = [
@@ -12,6 +12,7 @@ const navigation = [
   ['/videos', 'Videos', Clapperboard],
   ['/documentos', 'Documentos', FileText],
   ['/licencias', 'Mi licencia', Activity],
+  ['/pagos', 'Mis pagos', Wallet],
   ['/clases', 'Mis clases', CalendarDays],
   ['/reservas', 'Reservas', Ticket],
   ['/estadisticas', 'Estadísticas', ChartColumn],
@@ -30,9 +31,9 @@ export function Shell({ reservations, classes, children, base, admin, name }: {
   const mobile = useRef<HTMLDetailsElement>(null)
   useEffect(() => { mobile.current?.removeAttribute('open') }, [current])
   const demo = base === '/demo'
-  const compactLabels: Record<string,string> = { '/perfil': 'Perfil', '/documentos': 'Docs', '/licencias': 'Licencia', '/clases': 'Clases', '/admin': 'Admin' }
+  const compactLabels: Record<string,string> = { '/pagos':'Pagos', '/perfil': 'Perfil', '/documentos': 'Docs', '/licencias': 'Licencia', '/clases': 'Clases', '/admin': 'Admin' }
   const menu = (compact = false) => navigation.filter(([path]) =>
-    (path !== '/admin' || admin) && (path !== '/clases' || classes) &&
+    (path !== '/pagos' || (!demo && !admin)) && (path !== '/admin' || admin) && (path !== '/clases' || classes) &&
     (!['/reservas','/estadisticas'].includes(path) || reservations)
   ).map(([path, label, Icon]) => {
     const active = current === path || (path === '/admin' && current.startsWith('/admin/'))

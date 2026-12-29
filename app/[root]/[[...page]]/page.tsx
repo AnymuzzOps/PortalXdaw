@@ -1,3 +1,4 @@
+import { Payments } from '../../../components/payments'
 import { IssuedDocuments } from '../../../components/issued-documents'
 import { Statistics } from '../../../components/statistics'
 import { Reservations } from '../../../components/reservations'
@@ -14,7 +15,7 @@ import { demoLicenses, demoProfile, demoResources, currentLicense } from '../../
 
 type Query = Record<string, string | string[] | undefined>
 const accessModes = ['acceso','registro','recuperar','restablecer','denegado']
-const pages = ['estadisticas','reservas','clases','perfil','videos','documentos','licencias','admin']
+const pages = ['pagos','estadisticas','reservas','clases','perfil','videos','documentos','licencias','admin']
 const demoMembers = [
   { ...demoProfile, id: 'demo', role: 'instructor' },
   { id: 'demo2', name: 'Martina Reyes', role: 'instructor', status: 'pending', publication: 'private' },
@@ -40,6 +41,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const profile = session?.profile || demoProfile
   if ((page === 'reservas' || page === 'estadisticas') && !session?.profile.reservations_enabled) notFound()
   if (page === 'clases' && (!session || !('can_publish_classes' in profile))) notFound()
+  if (page === 'pagos' && session?.profile.role !== 'instructor') notFound()
   const db = session?.db
   const kind = page === 'videos' ? 'video' : page === 'documentos' ? 'document' : null
   if (session && kind && !permits(profile, kind)) {
@@ -67,6 +69,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   return <>
     {param('mensaje') && <p role="status" className="notice">{param('mensaje')}</p>}
     {!page && <Dashboard profile={profile} license={currentLicense(licenses)} base={base} />}
+    {page === 'pagos' && session && <Payments session={session} param={param} />}
     {page === 'estadisticas' && session && <Statistics session={session} />}
     {page === 'reservas' && session && <Reservations session={session} param={key => typeof query[key] === 'string' ? query[key].slice(0,254) : ''} />}
     {page === 'clases' && session && <Classes session={session} param={param} />}
@@ -74,6 +77,6 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     {(page === 'videos' || page === 'documentos') && <Library resources={resources} kind={page === 'videos' ? 'video' : 'document'} search={param('q')} category={param('categoria')} selected={param('recurso')} demo={demo} />}
     {demo && page === 'licencias' && <Licenses licenses={licenses} />}
     {!demo && page === 'licencias' && <IssuedDocuments licenses={licenses} offset={param('emisiones')} />}
-    {page === 'admin' && <Admin view={param('vista')} owner={session?.profile.username === 'ANYMUZZ'} levels={levelResult?.data || []} base={base} section={section} members={members} licenses={licenses} resources={resources} search={param('q')} filter={param('filtro')} />}
+    {page === 'admin' && <Admin payments={section === 'pagos' && session && <Payments session={session} param={param} />} view={param('vista')} owner={session?.profile.username === 'ANYMUZZ'} levels={levelResult?.data || []} base={base} section={section} members={members} licenses={licenses} resources={resources} search={param('q')} filter={param('filtro')} />}
   </>
 }
