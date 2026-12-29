@@ -439,3 +439,8 @@ html:has(.shell) { scrollbar-gutter:stable; }
   .topbar { padding-inline:12px; gap:4px; }
   .top-account .tag { max-width:90px; }
 }
+
+.issued-record { min-width:0; border-top:1px solid var(--line); padding-top:16px; }
+.issued-actions { display:flex; flex-wrap:wrap; gap:4px 20px; }
+.issued-actions:empty { display:none; }
+.issued-record summary { width:fit-content; color:var(--danger-text); padding-block:8px; }

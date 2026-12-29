@@ -1,3 +1,4 @@
+import { IssuedDocuments } from './issued-documents'
 import { accessFields, type Access, type Level } from '../lib/levels'
 import { LevelMatrix } from './level-matrix'
 import { InstructorImport, PasswordControl } from './instructor-import'
@@ -15,7 +16,7 @@ const sectionIcons = { administradores: ShieldCheck, instructores: Users, licenc
 export const sections = [
   ['instructores', 'Instructores', 'Aprobación, estado de cuenta y edición básica.'],
   ['administradores', 'Administradores', 'Administración principal y cuentas secundarias.'],
-  ['licencias', 'Licencias', 'Asignación, activación y fechas de vencimiento.'],
+  ['licencias', 'Licencias', 'Asignación, certificados, emisión de PDF y vigencia.'],
   ['contenido', 'Contenido', 'Videos, documentos y permisos de acceso.'],
   ['permisos', 'Permisos', 'Niveles, accesos y roles de cuenta.'],
   ['directorio', 'Directorio público', 'Revisión y aprobación de perfiles.'],
@@ -79,8 +80,8 @@ function ContentForm({ row, demo }: { row?: AdminResource; demo: boolean }) {
     </fieldset></form>}</>
 }
 
-export function Admin({ owner, levels, base, section, members, licenses, resources, search, filter }: {
-  owner?: boolean; levels: Level[]; base: string; section?: string; members: Member[]; licenses: AdminLicense[]; resources: AdminResource[]; search: string; filter: string
+export function Admin({ emissions, owner, levels, base, section, members, licenses, resources, search, filter }: {
+  emissions?: string; owner?: boolean; levels: Level[]; base: string; section?: string; members: Member[]; licenses: AdminLicense[]; resources: AdminResource[]; search: string; filter: string
 }) {
   const demo = base === '/demo'
   const matches = (value: string) => value.toLocaleLowerCase('es').includes(search.toLocaleLowerCase('es'))
@@ -104,6 +105,7 @@ export function Admin({ owner, levels, base, section, members, licenses, resourc
       {!demo && section === 'permisos' && <LevelMatrix levels={levels} key={levels.map(l => l.revision).join()} />}
       <Form action="" className="filters"><label>Buscar<input name="q" type="search" defaultValue={search} /></label><label>Filtrar<select name="filtro" defaultValue={filter}><option value="">Todos</option><Options values={options} /></select></label><button className="button secondary"><Search size={16} /> Buscar</button></Form>
       {section === 'licencias' && <details className="panel form-panel"><summary>Asignar licencia</summary><LicenseForm members={members} demo={demo} /></details>}
+      {!demo && section === 'licencias' && <IssuedDocuments members={members} licenses={licenses} offset={emissions} />}
       {section === 'contenido' && <details className="panel form-panel"><summary>Subir recurso</summary><ContentForm demo={demo} /></details>}
       <div className="panel table-wrap spaced" tabIndex={0} role="region" aria-label="Resultados administrativos"><table><thead><tr><th scope="col">{administrators ? 'Administrador' : people ? 'Instructor' : section === 'licencias' ? 'Licencia' : 'Recurso'}</th><th scope="col">{section === 'permisos' ? 'Rol y permisos de acceso' : 'Estado o categoría'}</th><th scope="col">Acciones</th></tr></thead><tbody>
         {people && memberRows.map(row => <tr key={row.id}><th scope="row">{row.name}{row.username && <small>{row.username}</small>}{row.email && !row.email.endsWith('@login.xdaw.invalid') && <small>{row.email}</small>}
