@@ -27,6 +27,48 @@ async function NewCharge({db}:Pick<Session,'db'>) {
     certificates={certificates.data.map(c=>({...c,name:c.level_name+' · '+c.issued}))} /></DrawerAction>
 }
 
+// Originales de Flow y de los plugins WooCommerce de Transbank y Mercado Pago.
+const logos = {
+  flow: 'https://www.flow.cl/images/header/logo-flow.svg',
+  webpay: '/payments/webpay.png',
+  mercadopago: '/payments/mercadopago.svg',
+}
+type Bill = { id:string; provider:string|null; status:string; reference:string; concept:string; amount:number }
+
+function CheckoutForm({row,p,preferred}:{row:Bill; p:Gateway; preferred:Gateway}) {
+  return <form className="stack" action={checkout}>
+    <input type="hidden" name="id" value={row.id} /><input type="hidden" name="provider" value={p} />
+    {p==='flow' && !row.provider && <label>Correo para Flow<input name="email" type="email" autoComplete="email" maxLength={254} required /></label>}
+    <SaveButton secondary={p!==preferred}>Continuar con {gateways[p]}</SaveButton>
+  </form>
+}
+
+function GatewayCards({admin,enabled,preferred,bills}:{admin:boolean; enabled:Gateway[]; preferred:Gateway; bills:Bill[]}) {
+  return <section className="gateway-grid" aria-label="Pasarelas de pago">
+    {providers.map(p=>{
+      const active = enabled.includes(p)
+      const status = active ? (admin?'Habilitada':'Disponible') : !admin ? 'Próximamente' :
+        configured(p) ? 'Desactivada' : 'Pendiente de configuración'
+      const eligible = bills.filter(row=>row.status==='pending' || (row.status==='checkout' && row.provider===p))
+      return <article className="panel gateway-card" key={p} data-provider={p}>
+        <div className="gateway-logo"><img src={logos[p]} alt={gateways[p]} aria-hidden="true" referrerPolicy="no-referrer" /></div>
+        <div className="gateway-title"><h3>{gateways[p]}</h3>
+          {p==='flow' && <span className="tag mustard">Principal</span>}
+        </div>
+        <span className={active?'gateway-ready':'gateway-status'}>{status}</span>
+        {admin ? active && preferred===p && <small>Predeterminada</small> :
+          active && eligible.length ? <DrawerAction label={'Pagar con '+gateways[p]} context="Elige un cobro de esta página para continuar en sandbox.">
+            <div className="stack">{eligible.map(row=><section className="panel form-panel" key={row.id}>
+              <strong>{row.concept} · {money.format(row.amount)}</strong>
+              <p>{row.reference}</p>
+              <CheckoutForm row={row} p={p} preferred={preferred} />
+            </section>)}</div>
+          </DrawerAction> : <button className="button secondary" disabled>{active?'Sin cobros disponibles en esta página':'Pago no disponible'}</button>}
+      </article>
+    })}
+  </section>
+}
+
 export async function Payments({session,param}:{session:Session; param:(key:string)=>string}) {
   const {db,profile} = session
   const admin = profile.role==='admin'
@@ -40,7 +82,11 @@ export async function Payments({session,param}:{session:Session; param:(key:stri
   if (Object.hasOwn(states,status)) query.eq('status',status)
   if (Object.hasOwn(gateways,gateway)) query.eq('provider',gateway)
   const [{data:config},{data:rows}] = await Promise.all([db.from('payment_settings').select('enabled,preferred').single(),query])
-  if (!config || !rows) return <p className="notice" role="alert">No se pudieron cargar los pagos. Comprueba la configuración de Supabase.</p>
+  if (!config || !rows) return <>
+    {!admin && <Heading title="Mis pagos" description="Consulta tus cobros y descarga los comprobantes." />}
+    <GatewayCards admin={admin} enabled={[]} preferred="flow" bills={[]} />
+    <p className="notice" role="alert">No se pudieron cargar los pagos. Comprueba la configuración de Supabase.</p>
+  </>
   const enabled = providers.filter(p=>config.enabled.includes(p) && configured(p))
   if (enabled.includes(config.preferred)) enabled.sort((a,b)=>Number(b===config.preferred)-Number(a===config.preferred))
   return <div className="stack">
@@ -55,7 +101,7 @@ export async function Payments({session,param}:{session:Session; param:(key:stri
         <SaveButton>Guardar cambios</SaveButton>
       </form></DrawerAction>
     </div>}
-    {!enabled.length && <p className="notice">Pendiente de configuración</p>}
+    <GatewayCards admin={admin} enabled={enabled} preferred={config.preferred} bills={rows.slice(0,20)} />
     <form className="filters panel" action={path}>
       <label>Estado<select name="filtro" defaultValue={status}><option value="">Todos</option>{options(states)}</select></label>
       <label>Pasarela<select name="pasarela" defaultValue={gateway}><option value="">Todas</option>{options(gateways)}</select></label>
@@ -77,12 +123,8 @@ export async function Payments({session,param}:{session:Session; param:(key:stri
             <td>{row.status==='paid' ? <a className="button secondary" href={'/api/pagos/comprobante?id='+row.id}>Comprobante PDF</a> :
               payable ? available.length ? <DrawerAction label={provider?'Continuar':'Pagar'} context={row.reference}>
                 <p>{row.concept} · {money.format(row.amount)} · Sandbox</p>
-                <div className="stack">{available.map(p=><form className="stack" action={checkout} key={p}>
-                  <input type="hidden" name="id" value={row.id} /><input type="hidden" name="provider" value={p} />
-                  {p==='flow' && !provider && <label>Correo para Flow<input name="email" type="email" autoComplete="email" maxLength={254} required /></label>}
-                  <SaveButton secondary={p!==config.preferred}>Continuar con {gateways[p]}</SaveButton>
-                </form>)}</div>
-              </DrawerAction> : <button className="button secondary" disabled>Pendiente de configuración</button> : '—'}</td>
+                <div className="stack">{available.map(p=><CheckoutForm key={p} p={p} row={row} preferred={config.preferred} />)}</div>
+              </DrawerAction> : <button className="button secondary" disabled>Próximamente</button> : '—'}</td>
           </tr>
         })}</tbody></table></div>}
     <nav className="section-top" aria-label="Historial de pagos">

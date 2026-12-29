@@ -447,3 +447,16 @@ html:has(.shell) { scrollbar-gutter:stable; }
 @media(max-width:520px) {
   .class-actions .button,.intake .button { width:100%; }
 }
+
+/* Pagos */
+.gateway-grid { display:grid; gap:16px; grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr)); }
+.gateway-card { display:flex; flex-direction:column; gap:12px; padding:18px; }
+.gateway-card[data-provider="flow"] { border-color:var(--mustard); background:color-mix(in srgb,var(--mustard) 6%,var(--panel)); }
+.gateway-logo { display:grid; place-items:center; height:80px; background:var(--cream); border-radius:var(--control-radius); }
+.gateway-logo img { color:var(--black); text-align:center; line-height:46px; width:min(76%,155px); height:46px; object-fit:contain; }
+.gateway-title { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.gateway-title h3 { margin:0; font:750 18px/1.3 var(--font-ui); }
+.gateway-status,.gateway-ready { color:var(--muted); font-size:14px; }
+.gateway-ready { color:var(--turquoise); }
+.gateway-card > .button { width:100%; margin-top:auto; }
+.gateway-card[data-provider="flow"] > .button:enabled { color:var(--black); background:var(--mustard); border-color:var(--mustard); }
