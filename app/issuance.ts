@@ -37,9 +37,12 @@ export async function issueDocument(form: FormData) {
     expires = data.expires
   }
   if (expires < today) finish('El vencimiento debe ser igual o posterior a la emisión.')
-  const { data: member } = await db.from('profiles').select('name,level_id')
-    .eq('id',instructor).eq('role','instructor').eq('status','active').maybeSingle()
-  if (!member?.level_id) finish('Se requiere un instructor activo con nivel asignado.')
+  const holder = db.from('profiles').select('name,level_id').eq('id',instructor).eq('status','active')
+  if (data.kind === 'certificate') holder.eq('role','instructor')
+  const { data: member } = await holder.maybeSingle()
+  if (!member?.level_id) finish(data.kind === 'license'
+    ? 'Se requiere un titular activo con nivel asignado.'
+    : 'Se requiere un instructor activo con nivel asignado.')
   const { data: level } = await db.from('instructor_levels').select('name').eq('id',member.level_id).maybeSingle()
   if (!level) finish('No se pudo verificar el nivel.')
   const id = crypto.randomUUID()

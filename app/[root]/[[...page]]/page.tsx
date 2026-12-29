@@ -73,7 +73,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     {page === 'perfil' && <ProfilePage profile={profile} demo={demo} email={session?.user.email} />}
     {(page === 'videos' || page === 'documentos') && <Library resources={resources} kind={page === 'videos' ? 'video' : 'document'} search={param('q')} category={param('categoria')} selected={param('recurso')} demo={demo} />}
     {page === 'licencias' && <Licenses licenses={licenses} />}
-    {!demo && page === 'licencias' && <IssuedDocuments offset={param('emisiones')} />}
+    {!demo && page === 'licencias' && <IssuedDocuments licenses={licenses} offset={param('emisiones')} />}
     {page === 'admin' && <Admin emissions={param('emisiones')} owner={session?.profile.username === 'ANYMUZZ'} levels={levelResult?.data || []} base={base} section={section} members={members} licenses={licenses} resources={resources} search={param('q')} filter={param('filtro')} />}
   </>
 }
