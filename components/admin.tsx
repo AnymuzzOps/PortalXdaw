@@ -1,3 +1,4 @@
+import { Notifications } from './notifications'
 import { DrawerAction } from './drawer'
 import { LicenseAdmin } from './license-admin'
 import { accessFields, type Access, type Level } from '../lib/levels'
@@ -6,13 +7,13 @@ import { InstructorImport, PasswordControl } from './instructor-import'
 import Form from 'next/form'
 import Link from './portal-link'
 import { SaveButton } from './submit'
-import { ArrowUpRight, Search, Users, ShieldCheck, FolderOpen, KeyRound, Globe, Wallet } from 'lucide-react'
+import { ArrowUpRight, Search, Users, ShieldCheck, FolderOpen, KeyRound, Globe, Wallet, Mail } from 'lucide-react'
 import { deleteContent, manageContent, manageProfile } from '../app/actions'
 import type { License } from '../lib/demo'
 import { Heading } from './shell'
 import { StatusTag, type Resource } from './portal'
 
-const sectionIcons = { administradores: ShieldCheck, instructores: Users, licencias: ShieldCheck, contenido: FolderOpen, permisos: KeyRound, directorio: Globe, pagos: Wallet }
+const sectionIcons = { administradores: ShieldCheck, instructores: Users, licencias: ShieldCheck, contenido: FolderOpen, permisos: KeyRound, directorio: Globe, pagos: Wallet, notificaciones: Mail }
 
 export const sections = [
   ['instructores', 'Instructores', 'Aprobación, estado de cuenta y edición básica.'],
@@ -22,6 +23,7 @@ export const sections = [
   ['permisos', 'Permisos', 'Niveles, accesos y roles de cuenta.'],
   ['directorio', 'Directorio público', 'Revisión y aprobación de perfiles.'],
   ['pagos', 'Pagos', 'Configura pasarelas y consulta los cobros de prueba.'],
+  ['notificaciones', 'Notificaciones', 'Historial de correos automáticos y errores de envío.'],
 ] as const
 export type Member = Partial<Access> & { username?: string; level_id?: number; email?: string; id: string; revision?: string; name: string; status: string; role: string; publication: string; city?: string; region?: string; specialties?: string; venue?: string; bio?: string; social?: string; social_2?: string; social_3?: string; photo?: string }
 type AdminLicense = License & { instructor_id: string }
@@ -91,6 +93,7 @@ export function Admin({ payments, view, owner, levels, base, section, members, l
       return <Link className="panel admin-tile" key={slug} href={base + '/admin/' + slug}><div className="card-top"><span className="iconbox"><Icon /></span><ArrowUpRight size={20} /></div><h2>{label}</h2><p>{description}</p></Link>
     })}</div> : section === 'licencias' ?
       <LicenseAdmin members={members} licenses={licenses} demo={demo} view={view} search={search} filter={filter} />
+    : section === 'notificaciones' ? demo ? <p className="panel empty">Historial no disponible en la demostración.</p> : <Notifications filter={filter} page={view} />
     : section === 'pagos' ? payments || <p className="panel empty">Pagos no disponibles en la demostración.</p> : <>
       {!demo && section === 'instructores' && <InstructorImport configured={Boolean(process.env.SUPABASE_SECRET_KEY)}
         levels={levels.map(({ id, name }) => ({ id, name }))} />}
