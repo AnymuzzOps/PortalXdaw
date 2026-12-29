@@ -1,0 +1,16 @@
+{
+  "name": "Portal de Instructores XDAW",
+  "short_name": "XDAW",
+  "icons": [
+    {
+      "src": "./favicon-32x32.png?v=30c5e513",
+      "sizes": "32x32",
+      "type": "image/png"
+    },
+    {
+      "src": "./favicon-192x192.png?v=30c5e513",
+      "sizes": "192x192",
+      "type": "image/png"
+    }
+  ]
+}
