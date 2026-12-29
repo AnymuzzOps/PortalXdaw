@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { login } from '../app/actions'
+import { PasswordField } from './password-field'
 import { Submit } from './submit'
 
 export function Login({ ready }: { ready: boolean }) {
@@ -26,7 +27,7 @@ export function Login({ ready }: { ready: boolean }) {
         <button className="button secondary" type="button" onClick={() => setStep('user')}>Cambiar usuario</button>
       </div>
       <input type="hidden" name="username" value={username} />
-      <label>Contraseña<input name="password" type="password" autoComplete="current-password" required autoFocus maxLength={1024} /></label>
+      <PasswordField current />
       <small>Si recibiste una clave temporal, ingrésala para crear tu contraseña personal.</small>
       <Submit label="Ingresar" />
     </fieldset>

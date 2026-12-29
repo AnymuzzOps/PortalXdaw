@@ -76,6 +76,20 @@ export async function reset(form: FormData) {
       account_id: user.id, expected_revision: profile.revision,
     })
     if (data !== true) return result('/restablecer', 'Cambio pendiente. Vuelve a ingresar con tu nueva contraseña y repite el cambio.')
+    // The RPC advances sessions_after. Refreshing the temporary JWT would
+    // retain its original session_id and RLS would correctly reject it.
+    const fresh = user.email
+      ? await db.auth.signInWithPassword({ email:user.email, password:input.data })
+      : null
+    if (fresh?.data.session && fresh.data.user?.id === user.id) {
+      const verified = await db.auth.getUser()
+      if (verified.data.user?.id === user.id && !(await db.auth.signOut({ scope:'others' })).error) {
+        revalidatePath('/portal', 'layout')
+        redirect('/portal')
+      }
+    }
+    await db.auth.signOut({ scope:'local' })
+    return result('/acceso', 'Contraseña actualizada. No se pudo validar la nueva sesión. Ingresa con tu nueva contraseña.')
   }
   await db.auth.signOut()
   return result('/acceso', 'Contraseña actualizada.')

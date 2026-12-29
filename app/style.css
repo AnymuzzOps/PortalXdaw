@@ -445,3 +445,13 @@ html:has(.shell) { scrollbar-gutter:stable; }
 .issued-actions { display:flex; flex-wrap:wrap; gap:4px 20px; }
 .issued-actions:empty { display:none; }
 .issued-record summary { width:fit-content; color:var(--danger-text); padding-block:8px; }
+
+.password-field>div { position:relative; margin-top:8px; }
+.password-field input { padding-right:50px; }
+.password-field input::-ms-reveal { display:none; }
+.password-field button {
+  position:absolute; right:1px; top:50%; transform:translateY(-50%);
+  width:44px; height:44px; display:grid; place-items:center; border:0;
+  background:transparent; color:var(--cream); outline-offset:-3px;
+}
+.password-field button:is(:hover,:focus-visible) { color:var(--mustard); }

@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { ArrowRight, ArrowUpRight } from 'lucide-react'
 import { login, recover, reset, signup } from '../app/actions'
 import { Brand } from './shell'
+import { PasswordField } from './password-field'
 import { Submit } from './submit'
 
 const modes = {
@@ -24,7 +25,7 @@ export function Access({ mode, ready, message }: { mode: AccessMode | 'denegado'
       {mode === 'acceso' ? <Login ready={ready} /> : settings && <form action={settings[3]} className="stack"><fieldset disabled={!ready} className="stack">
         {mode === 'registro' && <label>Nombre completo<input name="name" autoComplete="name" required maxLength={100} /></label>}
         {(mode === 'registro' || mode === 'recuperar') && <label>Correo electrónico<input name="email" type="email" autoComplete="email" required maxLength={254} /></label>}
-        {mode !== 'recuperar' && <label>Contraseña<input name="password" type="password" autoComplete="new-password" required minLength={8} maxLength={128} /></label>}
+        {mode !== 'recuperar' && <PasswordField />}
         <Submit label={settings[2]} />
       </fieldset></form>}
       <div className="access-links">

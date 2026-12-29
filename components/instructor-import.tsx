@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
+import { PasswordField } from './password-field'
 import { createAdministrator, provision, restartPassword } from '../app/passwords'
 import { createInstructors, previewInstructors } from '../app/instructors'
 import type { PreviewRow } from '../lib/instructors'
@@ -125,7 +126,7 @@ function Temporary({ value, dismiss }: { value: string; dismiss: () => void }) {
     return () => panel.removeEventListener('toggle', close)
   }, [dismiss])
   return <div ref={notice} className="notice stack" role="status">
-    <label>Contraseña temporal<input readOnly autoComplete="off" value={value} /></label>
+    <PasswordField temporary={value} />
     <small>Entrégala por un canal privado. No podrás volver a consultarla.</small>
     <button type="button" className="button secondary" onClick={dismiss}>Cerrar y ocultar</button>
   </div>
