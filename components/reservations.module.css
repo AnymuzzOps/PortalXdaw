@@ -24,5 +24,5 @@
 .grid article>p:last-of-type { margin:16px 0 8px; padding-top:14px; border-top:1px solid var(--line); }
 .grid article>p strong { color:var(--ink); }
 .grid article>small { font-variant-numeric:tabular-nums; }
-.grid article>details { border-top:1px solid var(--line); padding-top:12px; }
+.manage { margin-top:16px; border-top:1px solid var(--line); padding-top:12px; }
 .grid article>div:first-child strong { font-size:13px; font-variant-numeric:tabular-nums; }

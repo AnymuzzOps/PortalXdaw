@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
+import { Plus } from 'lucide-react'
+import { Drawer } from './drawer'
 import { PasswordField } from './password-field'
 import { createAdministrator, provision, restartPassword } from '../app/passwords'
 import { createInstructors, previewInstructors } from '../app/instructors'
@@ -69,13 +71,13 @@ export function InstructorImport({ levels, configured }: { levels: Pick<Level, '
   }
   return <div className="intake">
     <div className="section-top">
-      <button type="button" className="button primary" aria-expanded={mode === 'single'} disabled={busy}
-        onClick={() => { clear(); setMode(mode === 'single' ? null : 'single') }}>Crear usuario</button>
-      <button type="button" className="button secondary" aria-expanded={mode === 'csv'} disabled={busy}
-        onClick={() => { clear(); setMode(mode === 'csv' ? null : 'csv') }}>Importar CSV</button>
+      <button type="button" className="button primary" aria-haspopup="dialog" disabled={busy}
+        onClick={() => { clear(); setMode('single') }}><Plus size={16} aria-hidden="true" />Crear usuario</button>
+      <button type="button" className="button secondary" aria-haspopup="dialog" disabled={busy}
+        onClick={() => { clear(); setMode('csv') }}>Importar CSV</button>
     </div>
-    {mode && <section key={mode} className="panel form-panel">
-    <h2>{mode === 'single' ? 'Crear usuario' : 'Importar CSV'}</h2>
+    {mode && <Drawer title={mode === 'single' ? 'Crear usuario' : 'Importar CSV'} wide={mode === 'csv'}
+      busy={busy} onDismiss={() => {clear(); setMode(null)}}>
     <p>Las cuentas quedan pendientes de aprobación y sin permisos asignados. No se envían contraseñas ni se modifican cuentas existentes.</p>
     {!configured && <p role="alert">La creación requiere configurar la clave privada en el servidor. Puedes validar la lista.</p>}
     {mode === 'single' ? <form onChange={clear} onSubmit={event => { event.preventDefault(); preview(new FormData(event.currentTarget)) }}>
@@ -112,18 +114,18 @@ export function InstructorImport({ levels, configured }: { levels: Pick<Level, '
         <button className="button primary" disabled={busy}>Crear {rows.length} {rows.length === 1 ? 'instructor' : 'instructores'}</button>
       </form>}
     </>}
-    </section>}
+    </Drawer>}
   </div>
 }
 
 function Temporary({ value, dismiss }: { value: string; dismiss: () => void }) {
   const notice = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    const panel = notice.current?.closest('details')
+    const panel = notice.current?.closest('dialog')
     if (!panel) return
     const close = () => { if (!panel.open) dismiss() }
-    panel.addEventListener('toggle', close)
-    return () => panel.removeEventListener('toggle', close)
+    panel.addEventListener('close', close)
+    return () => panel.removeEventListener('close', close)
   }, [dismiss])
   return <div ref={notice} className="notice stack" role="status">
     <PasswordField temporary={value} />
@@ -139,7 +141,7 @@ export function PasswordControl({ target }: { target?: { id: string; revision: s
   const [error, setError] = useState('')
   const label = target ? 'Reiniciar contraseña' : 'Crear administrador'
   if (password) return <Temporary value={password} dismiss={() => { setPassword(''); router.refresh() }} />
-  return <form className="stack spaced" onSubmit={event => {
+  return <form className="stack spaced" aria-busy={busy} onSubmit={event => {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
     if (!window.confirm(label + ' y exigir una contraseña nueva al ingresar. ¿Continuar?')) return
@@ -156,7 +158,7 @@ export function PasswordControl({ target }: { target?: { id: string; revision: s
       <label>Usuario<input name="username" autoComplete="off" minLength={3} maxLength={32} required /></label>
       <small className="wide">Administrador secundario con acceso a la gestión de instructores, licencias y contenido.</small>
     </fieldset>}
-    <button className="button secondary" disabled={busy}>{busy ? 'Procesando…' : label}</button>
+    <button className={target ? "button secondary" : "button primary"} disabled={busy}>{busy ? 'Procesando…' : label}</button>
     {error && <p role="alert">{error}</p>}
   </form>
 }

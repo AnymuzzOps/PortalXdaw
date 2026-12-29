@@ -1,3 +1,4 @@
+import { DrawerAction } from './drawer'
 import { LicenseAdmin } from './license-admin'
 import { accessFields, type Access, type Level } from '../lib/levels'
 import { LevelMatrix } from './level-matrix'
@@ -93,24 +94,24 @@ export function Admin({ view, owner, levels, base, section, members, licenses, r
     : section === 'pagos' ? <p className="panel empty">No hay operaciones de pago configuradas.</p> : <>
       {!demo && section === 'instructores' && <InstructorImport configured={Boolean(process.env.SUPABASE_SECRET_KEY)}
         levels={levels.map(({ id, name }) => ({ id, name }))} />}
-      {owner && administrators && <details className="panel form-panel"><summary>Nuevo administrador</summary><PasswordControl /></details>}
+      {owner && administrators && <div className="section-top"><DrawerAction create label="Nuevo administrador"><PasswordControl /></DrawerAction></div>}
       {!demo && section === 'permisos' && <LevelMatrix levels={levels} key={levels.map(l => l.revision).join()} />}
       <Form action="" className="filters"><label>Buscar<input name="q" type="search" defaultValue={search} /></label><label>Filtrar<select name="filtro" defaultValue={filter}><option value="">Todos</option><Options values={options} /></select></label><button className="button secondary"><Search size={16} /> Buscar</button></Form>
-      {section === 'contenido' && <details className="panel form-panel"><summary>Subir recurso</summary><ContentForm demo={demo} /></details>}
+      {section === 'contenido' && <DrawerAction create label="Subir recurso"><ContentForm demo={demo} /></DrawerAction>}
       <div className="panel table-wrap spaced" tabIndex={0} role="region" aria-label="Resultados administrativos"><table><thead><tr><th scope="col">{administrators ? 'Administrador' : people ? 'Instructor' : 'Recurso'}</th><th scope="col">{section === 'permisos' ? 'Rol y permisos de acceso' : 'Estado o categoría'}</th><th scope="col">Acciones</th></tr></thead><tbody>
         {people && memberRows.map(row => <tr key={row.id}><th scope="row">{row.name}{row.username && <small>{row.username}</small>}{row.email && !row.email.endsWith('@login.xdaw.invalid') && <small>{row.email}</small>}
           <small>{row.role === 'admin' ? (row.username === 'ANYMUZZ' ? 'Principal' : 'Secundario') : levels.find(l => l.id === row.level_id)?.name}</small></th><td>{section === 'permisos' ? <>{statuses[row.role]}
           {row.role === 'instructor' && !demo && <small>{accessFields.filter(([key]) => row[key]).map(([, label]) => label).join(' · ') || 'Sin permisos'}</small>}</> : section === 'directorio'
           ? <StatusTag status={row.publication}>{statuses[row.publication]}</StatusTag>
-          : <StatusTag status={row.status}>{statuses[row.status]}</StatusTag>}</td><td>{row.role === 'admin' && (!owner || row.username === 'ANYMUZZ') ? <span>Solo lectura</span> : <details><summary>Revisar</summary>
+          : <StatusTag status={row.status}>{statuses[row.status]}</StatusTag>}</td><td>{row.role === 'admin' && (!owner || row.username === 'ANYMUZZ') ? <span>Solo lectura</span> : <DrawerAction label="Revisar" context={row.name}>
           {section === 'directorio' && <div className="directory-review">{row.photo && <a href={row.photo} rel="noreferrer">Ver fotografía</a>}<p>{[row.city,row.region,row.specialties,row.venue].filter(Boolean).join(' · ')}</p>{row.bio && <p>{row.bio}</p>}{[row.social, row.social_2, row.social_3].map((link, index) => link &&
             <p key={index}><a href={link} rel="noreferrer">Red social {index + 1} · {link}</a></p>)}</div>}
           <MemberForm owner={owner} section={section} key={row.revision} levels={levels} row={row} demo={demo} />
           {!demo && (administrators || section === 'instructores') && row.revision && row.username !== 'ANYMUZZ' &&
             (row.role === 'instructor' || owner) &&
             <PasswordControl target={{ id: row.id, revision: row.revision }} />}
-          </details>}</td></tr>)}
-        {section === 'contenido' && items.map(row => <tr key={row.id}><th scope="row">{row.title}</th><td>{row.category}{row.is_exclusive && <small>Exclusivo</small>}</td><td><details><summary>Editar</summary><ContentForm row={row} demo={demo} /></details></td></tr>)}
+          </DrawerAction>}</td></tr>)}
+        {section === 'contenido' && items.map(row => <tr key={row.id}><th scope="row">{row.title}</th><td>{row.category}{row.is_exclusive && <small>Exclusivo</small>}</td><td><DrawerAction label="Editar" context={row.title}><ContentForm row={row} demo={demo} /></DrawerAction></td></tr>)}
         {!(people ? memberRows.length : items.length) && <tr><td colSpan={3}>No se encontraron registros.</td></tr>}
       </tbody></table></div>
     </>}

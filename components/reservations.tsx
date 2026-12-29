@@ -1,3 +1,4 @@
+import { DrawerAction } from './drawer'
 import Form from 'next/form'
 import { Clock3, Search } from 'lucide-react'
 import { labels, reservationFilters, searchExpression } from '../lib/reservation-filters'
@@ -111,7 +112,7 @@ export async function Reservations({ session, param }: {
           <p>{row.participants} {row.participants === 1 ? 'participante' : 'participantes'} · {free} cupos libres</p>
           <p><strong>{row.guest_name}</strong><br />{row.email}</p>
           <small>Código · {row.code}</small>
-          {row.status !== 'cancelled' && <details className="spaced"><summary>Gestionar reserva</summary>
+          {row.status !== 'cancelled' && <div className={styles.manage}><DrawerAction label="Gestionar reserva" context={slot.title+' · '+row.guest_name+' · '+row.code}>
             <form className="stack spaced" action={manageReservation}>
               <input type="hidden" name="booking" value={row.code} />
               <input type="hidden" name="expected" value={row.status} />
@@ -125,7 +126,7 @@ export async function Reservations({ session, param }: {
               <label className="check"><input type="checkbox" required name="confirm" /> Confirmo esta acción</label>
               <SaveButton>Guardar</SaveButton>
             </form>
-          </details>}
+          </DrawerAction></div>}
         </article>
       })}
     </div>

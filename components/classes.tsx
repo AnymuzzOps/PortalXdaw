@@ -1,3 +1,4 @@
+import { DrawerAction } from './drawer'
 import { ClassLocation } from './class-location'
 import Form from 'next/form'
 import { z } from 'zod'
@@ -131,19 +132,20 @@ export async function Classes({ session, param }: {
       <button className="button secondary">Consultar</button>
     </Form>}
     {admin && !teacher && <p className="notice">Selecciona un instructor y pulsa Consultar para gestionar su autorización de publicación.</p>}
-    {admin && teacher && <details key={teacher.revision} className="panel form-panel">
-      <summary>Publicación de {teacher.name} · {teacher.can_publish_classes ? 'Autorizada' : 'Sin autorización'}</summary>
+    {admin && teacher && <div className="section-top">
+      <span>Publicación de {teacher.name} · {teacher.can_publish_classes ? 'Autorizada' : 'Sin autorización'}</span>
+      <DrawerAction key={teacher.revision} label="Gestionar publicación" context={teacher.name}>
       <form action={authorizeClasses} className="stack"><Identity row={teacher} />
         <input type="hidden" name="month" value={month} />
         <label className="check"><input type="checkbox" name="allow" defaultChecked={teacher.can_publish_classes} /> Autorizar publicación de clases</label>
         <label className="check"><input type="checkbox" name="confirm" required /> Confirmar cambio de autorización</label>
         <SaveButton>Guardar autorización</SaveButton>
       </form>
-    </details>}
+    </DrawerAction></div>}
     {teacher && !canPublish(teacher) && <p className="notice">Las clases se mantienen privadas hasta que la cuenta esté activa, tenga perfil publicado, contraseña personal y autorización para publicar clases.</p>}
-    <details className="panel form-panel" key={date+selected+param('mensaje')}><summary>Crear clase</summary>
+    <div className="section-top"><DrawerAction create wide label="Crear clase" key={date+selected+param('mensaje')}>
       <Editor date={date} teachers={admin ? teachers : undefined} selected={selected} />
-    </details>
+    </DrawerAction></div>
     <div className="class-planner">
       <Calendar month={month} day={day} href={href} counts={counts} />
       <section className="stack">
@@ -164,8 +166,9 @@ export async function Classes({ session, param }: {
             <p>{row.capacity-row.reserved_seats} de {row.capacity} cupos disponibles {row.price_clp !== null && '· ' + row.price_clp.toLocaleString('es-CL',{ style:'currency', currency:'CLP' })}</p>
             {row.description && <p>{row.description}</p>}
             {profile.reservations_enabled && <Link className="inline-link" href={'/portal/reservas?clase=' + row.id}>Ver reservas</Link>}
-            {!row.cancelled && <details className="spaced"><summary>Editar clase</summary><Editor row={row} date={date} selected={selected} /></details>}
-            <details className="spaced"><summary>{row.cancelled ? 'Eliminar' : 'Cancelar o eliminar'}</summary>
+            <div className="class-actions">
+            {!row.cancelled && <DrawerAction wide label="Editar clase" context={row.title}><Editor row={row} date={date} selected={selected} /></DrawerAction>}
+            <DrawerAction danger label={row.cancelled ? 'Eliminar' : 'Cancelar o eliminar'} context={row.title+' · '+row.class_date.split('-').reverse().join('/')+' · '+row.start_time.slice(0,5)}>
               <form action={changeClass} className="stack"><Identity row={row} />
                 <input type="hidden" name="month" value={month} />
                 {selected && <input type="hidden" name="filter" value={selected} />}
@@ -174,7 +177,8 @@ export async function Classes({ session, param }: {
                 <label className="check"><input type="checkbox" name="confirm" required /> Confirmo la acción sobre esta fecha</label>
                 <SaveButton secondary>Confirmar</SaveButton>
               </form>
-            </details>
+            </DrawerAction>
+            </div>
           </article>
         })}
         <div className="section-top">

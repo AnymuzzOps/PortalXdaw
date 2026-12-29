@@ -1,10 +1,11 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
-import { Download, Ellipsis, Eye, History, Pencil, Plus, X } from 'lucide-react'
+import { useState } from 'react'
+import { Download, Ellipsis, Eye, History, Pencil, Plus } from 'lucide-react'
 import { issueDocument, manageLicense, revokeDocument } from '../app/issuance'
 import { type License } from '../lib/demo'
 import { SaveButton } from './submit'
+import { Drawer } from './drawer'
 import styles from './license-desk.module.css'
 
 export type Emission = {
@@ -42,7 +43,6 @@ export function LicenseDesk({ demo,today,documents,licenses,members,initialCerti
   const [filter,setFilter] = useState(initialFilter)
   const [page,setPage] = useState(0)
   const [panel,setPanel] = useState<Panel|null>(null)
-  const dialog = useRef<HTMLDialogElement>(null)
   const names = new Map(members.map(m => [m.id,m.name]))
   const versions = new Map<string,Emission[]>()
   const certs:Row[] = []
@@ -78,15 +78,6 @@ export function LicenseDesk({ demo,today,documents,licenses,members,initialCerti
     setFilter('')
     setPage(0)
   }
-  useEffect(() => {
-    const el = dialog.current
-    if (panel && el) {
-      if (!el.open) el.showModal()
-      el.scrollTop = 0
-      el.querySelector<HTMLElement>('h2')?.focus()
-    } else el?.close()
-  },[panel])
-
   async function submit(form:FormData) {
     if (!panel || demo) return
     if (panel.mode === 'assign' || panel.mode === 'certificate') switchTab(panel.mode === 'certificate')
@@ -142,13 +133,7 @@ export function LicenseDesk({ demo,today,documents,licenses,members,initialCerti
         </>}
       </div>
     </div>
-    <dialog ref={dialog} className={styles.drawer} aria-labelledby="document-heading"
-      onCancel={() => setPanel(null)} onClick={e => {if (e.target===dialog.current) setPanel(null)}}>
-      {panel && <div key={panel.mode} className={styles.inner}>
-        <div className="section-top">
-          <h2 id="document-heading" tabIndex={-1}>{titles[panel.mode]}</h2>
-          <button aria-label="Cerrar panel" onClick={() => setPanel(null)}><X size={20} /></button>
-        </div>
+    {panel && <Drawer title={titles[panel.mode]} onDismiss={() => setPanel(null)}>
         {selected && <p>{selected.name} · {selected.title}<br />{date(selected.start)} – {date(selected.end)}</p>}
         {panel.mode==='options' && <div className="stack">
           <button className="button secondary" onClick={() => setPanel({...panel,mode:'history'})}><History size={16} />Historial</button>
@@ -191,7 +176,6 @@ export function LicenseDesk({ demo,today,documents,licenses,members,initialCerti
           </>}
           <SaveButton>{isCertificate ? 'Emitir certificado PDF' : editing ? 'Guardar licencia' : 'Asignar licencia'}</SaveButton>
         </form>}
-      </div>}
-    </dialog>
+    </Drawer>}
   </section>
 }
