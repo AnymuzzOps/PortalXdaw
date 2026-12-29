@@ -460,3 +460,10 @@ html:has(.shell) { scrollbar-gutter:stable; }
 .gateway-ready { color:var(--turquoise); }
 .gateway-card > .button { width:100%; margin-top:auto; }
 .gateway-card[data-provider="flow"] > .button:enabled { color:var(--black); background:var(--mustard); border-color:var(--mustard); }
+
+.notification-setting { display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; }
+.notification-setting > div { flex:1 1 260px; }
+.notification-setting [role=switch] { min-width:138px; justify-content:flex-start; }
+.notification-setting [role=switch] span { display:flex; width:36px; padding:3px; background:var(--muted); border-radius:12px; }
+.notification-setting [role=switch] span::before { content:''; width:14px; height:14px; background:var(--black); border-radius:50%; }
+.notification-setting [aria-checked=true] span { justify-content:flex-end; background:var(--mustard); }

@@ -14,20 +14,26 @@ async function processQueue(req:Request) {
   const expected = Buffer.from('Bearer '+secret)
   if (!secret || secret.length<32 || actual.length!==expected.length || !timingSafeEqual(actual,expected)) return reply(401)
   const {enabled,origin,start} = mailConfig()
-  if (!enabled) return reply(204)
+  if (process.env.VERCEL_ENV!=='production') return reply(204)
   const db = authAdmin()
   if (!db) return reply(503)
   const deadline = Date.now()+32000
   const outbox = db.from('notification_outbox')
+  // Un evento recibido con el sistema apagado no se recupera al volver a habilitarlo.
+  if (!enabled) {
+    const {error} = await outbox.update({status:'skipped',error:'Envíos automáticos desactivados',guest_email:null})
+      .eq('status','pending').lte('created_at',new Date().toISOString())
+    return reply(error?503:204)
+  }
   const stale = await outbox.update({status:'uncertain',error:'Envío interrumpido. Verificar en SMTP antes de reenviar.'})
     .eq('status','sending').lt('claimed_at',new Date(Date.now()-600000).toISOString())
-  const old = await outbox.update({status:'skipped',error:'Anterior a la activación',guest_email:null})
-    .eq('status','pending').lt('created_at',new Date(start).toISOString())
+  const startAt = new Date(Math.max(start,Date.now()-3600000)).toISOString()
+  const old = await outbox.update({status:'skipped',error:'Anterior a la activación o con más de una hora en cola',guest_email:null})
+    .eq('status','pending').lt('created_at',startAt)
   if (stale.error || old.error) return reply(503)
   if (req.method==='GET' && (await db.rpc('schedule_license_mail')).error) return reply(503)
 
   const smtp = createSmtp()
-  const startAt = new Date(start).toISOString()
   for (let i=0; i<100 && Date.now()<deadline; i++) {
     const {data,error} = await db.rpc('claim_notification',{start_at:startAt}).maybeSingle()
     if (error) return reply(503)

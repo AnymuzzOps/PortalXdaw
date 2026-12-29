@@ -1,4 +1,4 @@
--- Opcional después de 015. Habilitar Supabase Cron, pg_net y Vault.
+-- Respaldo periódico tras 016. Habilitar Supabase Cron, pg_net y Vault.
 -- Crear el secreto xdaw_cron_secret en Vault, con el mismo valor que CRON_SECRET.
 -- Comprobar el dominio de producción antes de programar. No usar URLs de terceros.
 select cron.schedule('xdaw-notifications','* * * * *',$job$
