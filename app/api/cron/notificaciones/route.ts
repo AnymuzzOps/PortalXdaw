@@ -28,9 +28,11 @@ async function processQueue(req:Request) {
   const stale = await outbox.update({status:'uncertain',error:'Envío interrumpido. Verificar en SMTP antes de reenviar.'})
     .eq('status','sending').lt('claimed_at',new Date(Date.now()-600000).toISOString())
   const startAt = new Date(Math.max(start,Date.now()-3600000)).toISOString()
-  const old = await outbox.update({status:'skipped',error:'Anterior a la activación o con más de una hora en cola',guest_email:null})
+  const beforeActivation = await outbox.update({status:'skipped',error:'Evento anterior a la activación',guest_email:null})
+    .eq('status','pending').lt('created_at',new Date(start).toISOString())
+  const old = await outbox.update({status:'skipped',error:'Más de una hora en cola',guest_email:null})
     .eq('status','pending').lt('created_at',startAt)
-  if (stale.error || old.error) return reply(503)
+  if (stale.error || beforeActivation.error || old.error) return reply(503)
   if (req.method==='GET' && (await db.rpc('schedule_license_mail')).error) return reply(503)
 
   const smtp = createSmtp()
@@ -40,10 +42,13 @@ async function processQueue(req:Request) {
     if (!data) break
     const item = data as Notification
     let status = 'skipped'
-    let reason:string|null = 'Sin destinatario válido o evento sin vigencia'
+    let reason:string|null = null
     let stop = false
     const address = item.recipient
-    if (address && address.length<=254 && z.email().safeParse(address).success && !/\.invalid$/i.test(address)) {
+    if (!address) reason = 'La consulta no devolvió un destinatario'
+    else if (/\.invalid$/i.test(address)) reason = 'Dirección interna de acceso sin buzón de correo'
+    else if (address.length>254 || !z.email().safeParse(address).success) reason = 'Formato de correo inválido'
+    else {
       try {
         await smtp.sendMail({
           from:{name:'XDAW',address:from},to:{name:'',address},
