@@ -1,3 +1,4 @@
+import { manageLicense } from '../app/issuance'
 import { IssuedDocuments } from './issued-documents'
 import { accessFields, type Access, type Level } from '../lib/levels'
 import { LevelMatrix } from './level-matrix'
@@ -6,7 +7,7 @@ import Form from 'next/form'
 import Link from './portal-link'
 import { SaveButton } from './submit'
 import { ArrowUpRight, Search, Users, ShieldCheck, FolderOpen, KeyRound, Globe, Wallet } from 'lucide-react'
-import { deleteContent, manageContent, manageLicense, manageProfile } from '../app/actions'
+import { deleteContent, manageContent, manageProfile } from '../app/actions'
 import { dateLabel, licenseStatus, type License } from '../lib/demo'
 import { Heading } from './shell'
 import { StatusTag, type Resource } from './portal'
@@ -61,6 +62,7 @@ function LicenseForm({ row, members, demo }: { row?: AdminLicense; members: Memb
       <label>Tipo<input name="type" required defaultValue={row?.type} /></label><label>Inicio<input type="date" name="starts" required defaultValue={row?.starts} /></label>
       <label>Vencimiento<input type="date" name="expires" required defaultValue={row?.expires} /></label>
       <label className="check wide"><input type="checkbox" name="enabled" defaultChecked={row?.enabled ?? true} /> Licencia activa</label>
+      {!demo && <small className="wide">Al guardar una licencia habilitada y no vencida se genera su PDF. Si cambias sus datos o la desactivas, el PDF anterior quedará revocado.</small>}
       <SaveButton>{row ? 'Guardar licencia' : 'Asignar licencia'}</SaveButton></fieldset></form>
 }
 

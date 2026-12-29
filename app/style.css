@@ -223,9 +223,10 @@ details.form-panel { margin-bottom:12px; }
 /* Authentication */
 .access-layout { min-height:100dvh; display:grid; grid-template-columns:minmax(0,1.08fr) minmax(0,1fr); overflow-wrap:anywhere; }
 .access-art {
-  padding:var(--gutter); background:linear-gradient(0deg,color-mix(in srgb,var(--black) 93%,transparent),transparent 58%,var(--shade)),url('/brand/xdaw-exotic.webp') center 36%/cover;
+  padding:var(--gutter); background:linear-gradient(0deg,color-mix(in srgb,var(--black) 93%,transparent),transparent 58%,var(--shade)),var(--cover,url('/brand/xdaw-exotic.webp')) center 36%/cover;
   display:flex; flex-direction:column; justify-content:space-between; min-height:500px;
 }
+.login-art { --cover:url('/brand/acceso-xdaw.webp'); }
 .access-art h2 { font-size:clamp(58px,8vw,128px); line-height:1.1; margin:16px 0 4vh; }
 .access-art em { display:block; }
 .access-main { display:grid; grid-template-columns:minmax(0,1fr); place-items:center; padding:var(--gutter); }

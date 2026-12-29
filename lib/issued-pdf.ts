@@ -3,7 +3,7 @@ import path from 'node:path'
 import fontkit from '@pdf-lib/fontkit'
 import { PDFDocument, rgb } from 'pdf-lib'
 
-export async function renderDocument(kind: 'certificate' | 'license', name: string, level: string, issued: string, expires: string) {
+export async function renderDocument(kind: 'certificate' | 'license', name: string, level: string, issued: string, expires: string, starts?: string) {
   const certificate = kind === 'certificate'
   const pdf = await PDFDocument.create()
   pdf.registerFontkit(fontkit)
@@ -41,7 +41,8 @@ export async function renderDocument(kind: 'certificate' | 'license', name: stri
     field(name.toLocaleUpperCase('es-CL'),170,1264,2210,137,true)
     field(level,390,1472,1770,53)
     field('Fecha de emisión: '+date(issued),375,2551,1800,52)
-    field('Vencimiento: '+date(expires),375,2620,1800,52)
+    const term = starts ? 'Vigencia: '+date(starts)+' al '+date(expires) : 'Vencimiento: '+date(expires)
+    field(term,375,2620,1800,52)
   }
   return pdf.save()
 }

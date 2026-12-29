@@ -1,22 +1,16 @@
 import { issueDocument, revokeDocument } from '../app/issuance'
 import { requireAccount } from '../lib/db'
-import { dateLabel, licenseValidity, type License } from '../lib/demo'
+import { dateLabel, type License } from '../lib/demo'
+import { Licenses } from './portal'
 import type { Member } from './admin'
 import { SaveButton } from './submit'
 import Link from './portal-link'
+import { PdfLinks } from './pdf-links'
 
 type Props = {
   members?: Member[]
   licenses?: (License & { instructor_id:string })[]
   offset?: string
-}
-
-function PdfLinks({ id }: { id: string }) {
-  const href = '/portal/emisiones/' + id
-  return <div className="issued-actions">
-    <a className="inline-link" href={href} target="_blank" rel="noopener">Ver PDF</a>
-    <a className="inline-link" href={href+'?descargar'} download>Descargar PDF</a>
-  </div>
 }
 
 export async function IssuedDocuments({ members, licenses=[], offset }: Props) {
@@ -25,36 +19,23 @@ export async function IssuedDocuments({ members, licenses=[], offset }: Props) {
   const start = /^\d{1,6}$/.test(offset || '') ? Number(offset) : 0
   const size = 20
   const path = admin ? '/portal/admin/licencias' : '/portal/licencias'
-  const query = db.from('issued_documents').select('id,kind,holder,level_name,issued,expires,revoked_at')
-  if (!admin) query.eq('instructor_id',user.id)
-  // Active PDFs remain accessible even when their history entry is on another page.
-  const now = new Date()
-  const today = new Intl.DateTimeFormat('sv-SE',{ timeZone:'America/Santiago' }).format(now)
-  const current = db.from('issued_documents').select('id,license_id')
-    .eq('kind','license').is('revoked_at',null).gte('expires',today)
-  if (!admin) current.eq('instructor_id',user.id)
+  const today = new Intl.DateTimeFormat('sv-SE',{ timeZone:'America/Santiago' }).format(new Date())
+  const query = db.from('issued_documents').select('id,kind,holder,level_name,issued,expires,revoked_at,licenses(starts)')
+  // Only prior versions and certificates belong in the personal history.
+  if (!admin) query.eq('instructor_id',user.id).or('kind.eq.certificate,revoked_at.not.is.null')
   const [{ data, error }, pdfs] = await Promise.all([
     query.order('created_at',{ascending:false}).order('id').range(start,start+size),
-    current,
+    admin ? null : db.from('issued_documents').select('id,license_id')
+      .eq('instructor_id',user.id).eq('kind','license').is('revoked_at',null),
   ])
-  if (error) return error.code === 'PGRST205' || error.code === '42P01' ? null :
-    <p className="notice" role="alert">No se pudo cargar el historial de documentos.</p>
-  const holders = (members || []).filter(m => m.status === 'active')
-  const active = holders.filter(m => m.role === 'instructor')
-  const names = new Map(holders.map(m => [m.id,m.name]))
-  const issued = new Map((pdfs.data || []).map(row => [row.license_id,row.id]))
-  const valid = licenses.filter(l => licenseValidity(l,now) && (admin ? names.has(l.instructor_id) : l.instructor_id === user.id))
-  const available = valid.filter(l => !issued.has(l.id))
-  return <section className="panel form-panel spaced stack">
-    <h2>Certificados y licencias</h2>
-    {pdfs.error && <p className="notice" role="alert">No se pudieron consultar los PDF de las licencias vigentes.</p>}
-    {valid.map(l => {
-      const id = issued.get(l.id)
-      return id ? <div className="issued-record" key={l.id}>
-        <strong>{admin && names.get(l.instructor_id)+' · '}{l.type} · vigente hasta {dateLabel(l.expires)}</strong>
-        <PdfLinks id={id} />
-      </div> : null
-    })}
+  const ids = new Map<string,string>((pdfs?.data || []).map(row => [row.license_id,row.id]))
+  const personal = !admin && <Licenses licenses={licenses} pdfs={ids} />
+  if (error || pdfs?.error) return <>{personal}
+    <p className="notice" role="alert">No se pudieron consultar los documentos.</p></>
+  if (!admin && !data.length && !start) return personal
+  const active = (members || []).filter(m => m.status === 'active' && m.role === 'instructor')
+  return <>{personal}<section className="panel form-panel spaced stack">
+    <h2>{admin ? 'Certificados y licencias' : 'Certificados y documentos revocados'}</h2>
     {admin && <div className="stack">
       <p>Emisión del {dateLabel(today)} con el nombre y nivel actuales del instructor.</p>
       <details><summary>Emitir certificado</summary>
@@ -68,28 +49,19 @@ export async function IssuedDocuments({ members, licenses=[], offset }: Props) {
           <SaveButton>Emitir certificado PDF</SaveButton>
         </form>
       </details>
-      <details><summary>Emitir licencia</summary>
-        {pdfs.error ? <p>Recarga la página para verificar las emisiones.</p> : available.length ? <form className="stack" action={issueDocument}>
-          <input type="hidden" name="kind" value="license" />
-          <label>Licencia vigente<select name="license" defaultValue="" required><option value="">Selecciona</option>
-            {available.map(l => <option key={l.id} value={[l.id,l.instructor_id,l.starts,l.expires].join('|')}>{names.get(l.instructor_id)} · {l.type} · vence {dateLabel(l.expires)} · {l.id.slice(0,8)}</option>)}
-          </select></label>
-          <label className="check"><input type="checkbox" name="confirm" required />Confirmo el instructor y la vigencia de la licencia.</label>
-          <SaveButton>Emitir licencia PDF</SaveButton>
-        </form> : <p>{valid.length ? 'Las licencias vigentes ya tienen PDF. Puedes verlos o descargarlos arriba.' : 'No hay licencias habilitadas dentro de su período de vigencia con un titular activo.'}</p>}
-      </details>
-      <small>Si cambias el titular, tipo o fechas, o desactivas una licencia, su PDF quedará revocado.</small>
     </div>}
-    <strong>Historial de emisión</strong>
+    {admin && <strong>Historial de emisión</strong>}
     {!data.length && <p>No hay documentos en esta página.</p>}
     {data.slice(0,size).map(row => {
       const license = row.kind === 'license'
       const expired = row.expires < today
+      const linked = Array.isArray(row.licenses) ? row.licenses[0] : row.licenses
+      const scheduled = license && linked?.starts > today
       return <article key={row.id} className="issued-record">
         <div className="section-top">
           <strong>{license ? 'Licencia' : 'Certificado'} · {row.holder} · {row.level_name}</strong>
-          <span className={'tag '+(row.revoked_at ? 'red' : expired ? 'neutral' : 'success')}>
-            {row.revoked_at ? (license ? 'Revocada' : 'Revocado') : expired ? (license ? 'Vencida' : 'Vencido') : 'Vigente'}
+          <span className={'tag '+(row.revoked_at ? 'red' : expired ? 'neutral' : scheduled ? 'mustard' : 'success')}>
+            {row.revoked_at ? (license ? 'Revocada' : 'Revocado') : expired ? (license ? 'Vencida' : 'Vencido') : scheduled ? 'Programada' : 'Vigente'}
           </span>
         </div>
         <p>Emisión · {dateLabel(row.issued)} — Vencimiento · {dateLabel(row.expires)}</p>
@@ -111,5 +83,5 @@ export async function IssuedDocuments({ members, licenses=[], offset }: Props) {
       {start>0 && <Link className="inline-link" href={path+'?emisiones='+Math.max(0,start-size)}>Anteriores</Link>}
       {data.length>size && <Link className="inline-link" href={path+'?emisiones='+(start+size)}>Siguientes</Link>}
     </div>
-  </section>
+  </section></>
 }

@@ -1,3 +1,4 @@
+import { PdfLinks } from './pdf-links'
 import Form from 'next/form'
 import Link from './portal-link'
 import { SaveButton } from './submit'
@@ -153,11 +154,16 @@ export function Library({ resources, kind, search, category, selected, demo }: {
   </>
 }
 
-export function Licenses({ licenses }: { licenses: License[] }) {
+export function Licenses({ licenses, pdfs }: { licenses: License[]; pdfs?: Map<string,string> }) {
   const current = currentLicense(licenses)
+  const previous = licenses.filter(l => l.id !== current?.id)
+  const links = (license: License) => {
+    const id = pdfs?.get(license.id)
+    return id && <PdfLinks id={id} />
+  }
   return <><Heading title="Mi licencia" description="Consulta el estado y las fechas de tu licencia de instructor." />
-    {current ? <section className="panel form-panel certificate"><div><div className="section-top"><h2>{current.type}</h2><StatusTag status={licenseStatus(current)} /></div><dl className="date-grid"><div><dt>Fecha de inicio</dt><dd>{dateLabel(current.starts)}</dd></div><div><dt>Fecha de vencimiento</dt><dd>{dateLabel(current.expires)}</dd></div></dl></div><LicenseMeter ring license={current} /></section> : <p className="panel empty">Aún no tienes una licencia asignada.</p>}
-    <div className="split spaced">
-    <section className="panel form-panel"><h2>Historial de licencias y renovaciones</h2>{licenses.length ? <ul className="history">{licenses.map(item => <li key={item.id}><strong>{item.type}</strong><span>{dateLabel(item.starts)} al {dateLabel(item.expires)}</span><StatusTag status={licenseStatus(item)} /></li>)}</ul> : <p>No hay registros.</p>}</section>
+    {current ? <section className="panel form-panel certificate"><div><div className="section-top"><h2>{current.type}</h2><StatusTag status={licenseStatus(current)} /></div><dl className="date-grid"><div><dt>Fecha de inicio</dt><dd>{dateLabel(current.starts)}</dd></div><div><dt>Fecha de vencimiento</dt><dd>{dateLabel(current.expires)}</dd></div></dl>{links(current)}</div><LicenseMeter ring license={current} /></section> : <p className="panel empty">Aún no tienes una licencia asignada.</p>}
+    <div className={previous.length ? "split spaced" : "spaced"}>
+    {previous.length > 0 && <section className="panel form-panel"><h2>Otras licencias y renovaciones</h2><ul className="history">{previous.map(item => <li key={item.id}><strong>{item.type}</strong><span>{dateLabel(item.starts)} al {dateLabel(item.expires)}</span><StatusTag status={licenseStatus(item)} />{links(item)}</li>)}</ul></section>}
     <section className="panel form-panel renewal"><span className="eyebrow">Gestión de renovación</span><h2>Renovación</h2><p>Consulta con el equipo XDAW los requisitos y pasos aplicables a tu caso.</p><a className="button primary" href="mailto:contacto@xdaw.cl">Contactar al equipo <ArrowUpRight size={16} /></a></section></div></>
 }

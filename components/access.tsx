@@ -15,7 +15,7 @@ export type AccessMode = keyof typeof modes
 
 export function Access({ mode, ready, message }: { mode: AccessMode | 'denegado'; ready: boolean; message: string }) {
   const settings = mode === 'denegado' ? null : modes[mode]
-  return <div className="access-layout"><div className="access-art"><Brand /><div><p className="eyebrow">EXOTIC DANCE WORKOUT</p><h2>Tu espacio <em>XDAW.</em></h2></div></div>
+  return <div className="access-layout"><div className={mode === 'acceso' ? 'access-art login-art' : 'access-art'}><Brand /><div><p className="eyebrow">EXOTIC DANCE WORKOUT</p><h2>Tu espacio <em>XDAW.</em></h2></div></div>
     <main id="contenido" className="access-main"><div className="access-card">
       <span className="eyebrow">Portal de instructores</span>
       <h1>{settings?.[0] || 'Acceso denegado'}</h1><p>{settings?.[1] || 'Esta cuenta está pendiente, suspendida o no tiene los permisos necesarios.'}</p>

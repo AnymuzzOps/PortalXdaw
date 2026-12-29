@@ -126,21 +126,6 @@ export async function manageProfile(form: FormData) {
   return result(path, error ? 'No se pudo guardar la cuenta. Recarga la página y revisa los cambios recientes.' : 'Cuenta actualizada.')
 }
 
-const licenseFields = z.object({
-  id: z.union([id, z.literal('')]), instructor_id: id,
-  type: z.string().trim().min(1).max(100), starts: z.iso.date(), expires: z.iso.date(),
-}).refine(fields => fields.starts <= fields.expires)
-
-export async function manageLicense(form: FormData) {
-  const { db } = await requireAccount(true)
-  const input = licenseFields.safeParse(Object.fromEntries(form))
-  if (!input.success) return result('/portal/admin/licencias', 'Revisa el instructor, el tipo y las fechas.')
-  const { id, ...fields } = input.data
-  const values = { ...fields, enabled: form.get('enabled') === 'on' }
-  const { error } = id ? await db.from('licenses').update(values).eq('id', id) : await db.from('licenses').insert(values)
-  return result('/portal/admin/licencias', error ? 'No se pudo guardar la licencia.' : 'Licencia guardada.')
-}
-
 const resourceFields = z.object({
   id: z.union([id, z.literal('')]), kind: z.enum(['video', 'document']),
   title: z.string().trim().min(1).max(160), category: z.string().trim().min(1).max(100),
