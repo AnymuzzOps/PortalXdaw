@@ -1,12 +1,11 @@
 import { timingSafeEqual } from 'node:crypto'
-import nodemailer from 'nodemailer'
+import { createSmtp, from } from '../../../../lib/smtp'
 import { z } from 'zod'
 import { authAdmin } from '../../../../lib/auth-admin'
 import { mailConfig, renderMail, type Notification } from '../../../../lib/notifications'
 
 export const runtime = 'nodejs'
 export const maxDuration = 60
-const from = 'notificaciones@xdaw.cl'
 const reply = (status:number) => new Response(null,{status,headers:{'Cache-Control':'no-store'}})
 
 async function processQueue(req:Request) {
@@ -27,13 +26,7 @@ async function processQueue(req:Request) {
   if (stale.error || old.error) return reply(503)
   if (req.method==='GET' && (await db.rpc('schedule_license_mail')).error) return reply(503)
 
-  const smtp = nodemailer.createTransport({
-    host:'mail.xdaw.cl',port:587,secure:false,requireTLS:true,
-    tls:{minVersion:'TLSv1.2',rejectUnauthorized:true,servername:'mail.xdaw.cl'},
-    auth:{user:from,pass:process.env.SMTP_PASSWORD},
-    connectionTimeout:6000,greetingTimeout:5000,socketTimeout:10000,
-    disableFileAccess:true,disableUrlAccess:true,
-  })
+  const smtp = createSmtp()
   const startAt = new Date(start).toISOString()
   for (let i=0; i<100 && Date.now()<deadline; i++) {
     const {data,error} = await db.rpc('claim_notification',{start_at:startAt}).maybeSingle()

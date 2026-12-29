@@ -27,3 +27,9 @@ Cuando se autorice enviar correos reales, establecer NOTIFICATIONS_START_AT en e
 - La confirmación y cancelación llegan al correo de la reserva, incluso ante cancelación de la clase. No se envían avisos de solicitudes pendientes.
 
 Cada evento tiene clave única. Las ejecuciones simultáneas reclaman filas distintas. «Aceptado por SMTP» indica aceptación del servidor, no entrega en bandeja. Un fallo de red ambiguo o una interrupción tras reclamar un correo se marca para revisión, sin reenvío automático. Consultar el registro SMTP por Message-ID con formato <UUID-de-la-notificación@xdaw.cl> antes de cualquier intervención. Si el SMTP falla, verificar credenciales y conectividad. El resto de la cola continúa en la siguiente ejecución.
+
+## Prueba manual de SMTP
+
+En Administración → Notificaciones, pulsa «Enviar correo de prueba», introduce un único destinatario autorizado y confirma con «Enviar prueba». Envía un mensaje real incluso con NOTIFICATIONS_ENABLED en false. Requiere la migración 015, SMTP_PASSWORD, PORTAL_URL en HTTPS y las claves de Supabase. No necesita cron ni fecha de activación.
+
+El límite global es un intento por minuto y diez por hora, incluidos los fallidos. El historial registra la referencia del administrador y el resultado sin guardar la dirección de prueba. Los intentos manuales nunca se ponen en cola. Si la entrega queda por verificar, consulta el registro SMTP antes de repetirla.

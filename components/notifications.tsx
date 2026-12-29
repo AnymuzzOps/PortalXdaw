@@ -1,3 +1,4 @@
+import { TestMail } from './test-mail'
 import { mailConfig, mailTitles } from '../lib/notifications'
 import { requireAccount } from '../lib/db'
 import Link from './portal-link'
@@ -10,7 +11,7 @@ const formatter = new Intl.DateTimeFormat('es-CL',{timeZone:'America/Santiago',d
 
 export async function Notifications({filter,page}:{filter:string; page?:string}) {
   const {db} = await requireAccount(true)
-  const {ready,enabled} = mailConfig()
+  const {ready,enabled,smtpReady} = mailConfig()
   const offset = page && /^\d{1,7}$/.test(page) ? Number(page) : 0
   const path = '/portal/admin/notificaciones'
   const href = (start:number)=>path+'?'+new URLSearchParams({filtro:filter,vista:String(start)})
@@ -19,9 +20,13 @@ export async function Notifications({filter,page}:{filter:string; page?:string})
   if (Object.hasOwn(statuses,filter)) query.eq('status',filter)
   const {data} = await query
   return <div className="stack">
-    <p className="notice"><strong>{!ready?'Pendiente de configuración':enabled?'Envíos habilitados':'Envíos desactivados'}</strong>
-      {' · '}notificaciones@xdaw.cl · STARTTLS
-      {!enabled && ' · No se enviarán correos.'}</p>
+    <div className="notice section-top">
+      <div><strong>SMTP · {smtpReady?'Configurado':'Pendiente de configuración'}</strong>
+        <p>notificaciones@xdaw.cl · STARTTLS</p>
+        <small>Envíos automáticos · {!ready?'Pendiente de configuración':enabled?'Habilitados':'Desactivados'}</small>
+      </div>
+      <TestMail ready={smtpReady && !!data} />
+    </div>
     <form className="filters panel" action={path}>
       <label>Estado de envío<select name="filtro" defaultValue={filter}>
         <option value="">Todos</option>

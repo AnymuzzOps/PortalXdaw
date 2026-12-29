@@ -1,6 +1,7 @@
 import 'server-only'
 
 export const mailTitles = {
+  smtp_test:'Correo de prueba de XDAW',
   welcome:'Te damos la bienvenida a XDAW',
   activation:'Tu cuenta de instructor está activa',
   license:'Licencia asignada',
@@ -13,7 +14,7 @@ export const mailTitles = {
   confirmed:'Reserva confirmada',
   cancelled:'Reserva cancelada',
 }
-type Kind = keyof typeof mailTitles
+type Kind = Exclude<keyof typeof mailTitles,'smtp_test'>
 export type Notification = {
   mail_id:string; event_type:Kind; source:string; recipient:string|null
   payload:{label:string; expires:string; days:number; reference:string; amount:number; participants:number; date:string; time:string}
@@ -23,11 +24,11 @@ export function mailConfig() {
   const env = process.env
   const origin = env.PORTAL_URL?.replace(/\/$/,'') || ''
   const start = Date.parse(env.NOTIFICATIONS_START_AT || '')
-  const ready = Boolean(env.SMTP_PASSWORD && env.SUPABASE_SECRET_KEY && env.NEXT_PUBLIC_SUPABASE_URL &&
-    (env.CRON_SECRET?.length || 0)>=32 && Number.isFinite(start) && origin.startsWith('https://') &&
+  const smtpReady = Boolean(env.SMTP_PASSWORD && env.SUPABASE_SECRET_KEY && env.NEXT_PUBLIC_SUPABASE_URL && origin.startsWith('https://') &&
     URL.canParse(origin) && new URL(origin).origin===origin)
+  const ready = smtpReady && (env.CRON_SECRET?.length || 0)>=32 && Number.isFinite(start)
   const enabled = ready && env.NOTIFICATIONS_ENABLED==='true' && env.VERCEL_ENV==='production' && start<=Date.now()
-  return {origin,start,enabled,ready}
+  return {origin,start,enabled,ready,smtpReady}
 }
 
 const escape = (s:string)=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;')
@@ -51,7 +52,14 @@ function content({event_type:kind,payload:p,source}:Notification) {
 
 export function renderMail(item:Notification,origin:string) {
   const [message,path] = content(item)
-  const title = mailTitles[item.event_type]
+  return template(origin,mailTitles[item.event_type],message,path)
+}
+
+export function renderTestMail(origin:string) {
+  return template(origin,mailTitles.smtp_test,'Este mensaje comprueba el envío de correo desde el portal XDAW. No necesitas realizar ninguna acción.')
+}
+
+function template(origin:string,title:string,message:string,path?:string) {
   const link = path ? origin+path : ''
   return {
     subject:'XDAW · '+title,
