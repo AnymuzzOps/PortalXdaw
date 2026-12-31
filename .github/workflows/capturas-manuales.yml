@@ -21,9 +21,9 @@ jobs:
       - name: Compilar sin credenciales de producción
         run: npm run build
         env:
-          NEXT_PUBLIC_SUPABASE_URL: ''
-          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ''
-          SUPABASE_SECRET_KEY: ''
+          NEXT_PUBLIC_SUPABASE_URL: 'http://127.0.0.1:4182'
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'test-publishable-key'
+          SUPABASE_SECRET_KEY: 'test-fixture-key'
           NEXT_TELEMETRY_DISABLED: '1'
       - name: Capturar vistas con servidor de datos local de prueba
         shell: bash
@@ -107,18 +107,18 @@ jobs:
            return ctx;
           }
           async function capture(ctx,id,path,heading,open){
-           const page=await ctx.newPage();
+           const page=await ctx.newPage(); page.setDefaultTimeout(5000);
            try{
-            const response=await page.goto(origin+path,{waitUntil:"networkidle",timeout:35000});
-            if(!response?.ok())throw new Error("HTTP "+response?.status());
-            await page.getByRole("heading",{name:heading,exact:true}).first().waitFor({state:"visible",timeout:12000});
+            const response=await page.goto(origin+path,{waitUntil:"domcontentloaded",timeout:15000});
+            if(!response?.ok())throw new Error("HTTP "+response?.status()); if(path.startsWith("/portal") && !page.url().startsWith(origin+"/portal"))throw new Error("Ruta de prueba redirigida a "+new URL(page.url()).pathname);
+            await page.getByRole("heading",{name:heading,exact:true}).first().waitFor({state:"visible",timeout:5000});
             await page.evaluate(()=>document.fonts.ready);
             if(open)await open(page);
             await page.waitForTimeout(400);
             const filename=id+".png";
             await page.screenshot({path:OUT+"/"+filename,fullPage:!open,animations:"disabled"});
             record.push({id,path,heading,filename,role:role,environment:"loopback-fixture",result:"ok"});
-           }catch(err){record.push({id,path,heading,role,result:"error",error:String(err).slice(0,600)});console.log("Omitida:",id,String(err).slice(0,180));}
+           }catch(err){record.push({id,path,heading,role,result:"error",error:(String(err)+" | "+page.url()).slice(0,600)});console.log("Omitida:",id,String(err).slice(0,180));}
            finally{await page.close();}
           }
           const button=(name,extra)=>async p=>{await p.getByRole("button",{name,exact:true}).first().click({timeout:8000}); if(extra)await extra(p);else await p.getByRole("dialog").waitFor({state:"visible"});};
@@ -171,6 +171,16 @@ jobs:
            await capture(demo,"DEMO-INSTRUCTORES","/demo/admin/instructores","Instructores");
            await capture(demo,"DEMO-CONTENIDOS","/demo/admin/contenido","Contenido");
            await capture(demo,"DEMO-LICENCIAS","/demo/admin/licencias","Licencias");
+              await capture(demo,"DEMO-CERTIFICADOS","/demo/admin/licencias?vista=certificados","Licencias");
+              await capture(demo,"DEMO-PERMISOS","/demo/admin/permisos","Permisos");
+              await capture(demo,"DEMO-REVISAR","/demo/admin/instructores","Instructores",button("Revisar"));
+              await capture(demo,"DEMO-SUBIR","/demo/admin/contenido","Contenido",button("Subir recurso"));
+              await capture(demo,"DEMO-EDITAR","/demo/admin/contenido","Contenido",button("Editar"));
+              await capture(demo,"DEMO-INICIO","/demo","Bienvenido a tu espacio XDAW.");
+              await capture(demo,"DEMO-PERFIL","/demo/perfil","Mi perfil");
+              await capture(demo,"DEMO-MI-LICENCIA","/demo/licencias","Mi licencia");
+              await capture(demo,"DEMO-VIDEOS","/demo/videos","Biblioteca audiovisual");
+              await capture(demo,"DEMO-DOCUMENTOS","/demo/documentos","Biblioteca documental");
            await demo.close();
           }finally{
            await writeFile(OUT+"/manifest.json",JSON.stringify({note:"Capturas del código original de PortalXdaw ejecutado en entorno local con datos ficticios. No se accedió ni se modificó producción.",commit:process.env.GITHUB_SHA,records:record},null,2));
