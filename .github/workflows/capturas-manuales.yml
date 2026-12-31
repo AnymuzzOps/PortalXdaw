@@ -1,0 +1,189 @@
+name: Capturas de manuales XDAW (datos ficticios)
+on:
+  push:
+    branches: ['docs/capturas-manuales-20261230']
+    paths: ['.github/workflows/capturas-manuales.yml']
+permissions:
+  contents: read
+jobs:
+  capturas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - name: Compilar sin credenciales de producción
+        run: npm run build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ''
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ''
+          SUPABASE_SECRET_KEY: ''
+          NEXT_TELEMETRY_DISABLED: '1'
+      - name: Capturar vistas con servidor de datos local de prueba
+        shell: bash
+        run: |
+          cat > .manuales-capturas.mjs <<'XDAW_SCRIPT'
+          import { createServer } from "node:http";
+          import { spawn } from "node:child_process";
+          import { mkdir, writeFile } from "node:fs/promises";
+          import { chromium } from "playwright";
+          
+          const OUT = "capturas-xdaw";
+          await mkdir(OUT,{recursive:true});
+          const origin = "http://127.0.0.1:4181", fixture = "http://127.0.0.1:4182";
+          const user = {id:"10000000-0000-4000-8000-000000000001",email:"cuenta@example.test"};
+          const teacherId = "10000000-0000-4000-8000-000000000002";
+          const licenseId = "10000000-0000-4000-8000-000000000003";
+          const classId = "10000000-0000-4000-8000-000000000004";
+          const revision = "10000000-0000-4000-8000-000000000005";
+          const today = new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Santiago"}).format(new Date());
+          const shift = n => {const d=new Date(today+"T00:00:00Z");d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);};
+          const date = shift(10), now = new Date().toISOString();
+          const levels = Array.from({length:5},(_,i)=>({id:i+1,name:"Nivel "+(i+1),description:"Nivel de demostración",revision}));
+          const teacher = {id:teacherId,revision,name:"Instructora Ejemplo",username:"INSTRUCTORA_DEMO",email:"instructora@example.test",role:"instructor",status:"active",publication:"published",level_id:2,level:levels[1],can_video:true,can_document:true,can_exclusive:false,can_publish_classes:true,reservations_enabled:true,must_change_password:false,city:"Santiago",region:"Metropolitana",specialties:"XDAW Dance",venue:"Centro de ejemplo",bio:"Datos ficticios para documentación",phone:"",photo:"",social:"",social_2:"",social_3:""};
+          const admin = {...teacher,id:user.id,username:"ANYMUZZ",email:user.email,name:"Administrador Demo",role:"admin"};
+          const pending = {...teacher,id:"10000000-0000-4000-8000-000000000006",name:"Instructor Ejemplo 2",username:"INSTRUCTOR_DEMO2",email:"instructor2@example.test",status:"pending",publication:"private"};
+          const assigned = {id:licenseId,instructor_id:teacherId,type:"Instructor XDAW",starts:shift(-15),expires:shift(350),enabled:true,revision};
+          const cert = {id:"10000000-0000-4000-8000-000000000007",kind:"certificate",holder:teacher.name,level_name:"Nivel 2",issued:shift(-15),expires:shift(350),revoked_at:null,license_id:null,instructor_id:teacherId};
+          const pdf = {...cert,id:"10000000-0000-4000-8000-000000000008",kind:"license",license_id:licenseId,licenses:{starts:assigned.starts}};
+          const cls = {id:classId,revision,instructor_id:teacherId,series_id:null,title:"Clase XDAW de ejemplo",description:"Registro ficticio para el manual",modality:"presencial",location:"Santiago",class_date:date,start_time:"18:00:00",duration_minutes:60,capacity:20,reserved_seats:4,price_clp:5000,listed:true,cancelled:false,profiles:{name:teacher.name}};
+          const reservation = {code:"DEMO-RESERVA-001",guest_name:"Participante Ejemplo",email:"participante@example.test",participants:2,status:"confirmed",classes:cls};
+          const resources = [
+           {id:"10000000-0000-4000-8000-000000000009",kind:"video",title:"Video de formación (demostración)",category:"Técnica",description:"Recurso ficticio de ejemplo",audience:"active",is_exclusive:false},
+           {id:"10000000-0000-4000-8000-000000000010",kind:"document",title:"Manual de ejemplo",category:"Formación",description:"Documento ficticio de ejemplo",audience:"licensed",is_exclusive:false}
+          ];
+          const bill={id:"10000000-0000-4000-8000-000000000011",reference:"DEMO-PAGO-001",concept:"Licencia de ejemplo",kind:"license",amount:15000,status:"pending",provider:null,created_at:now,paid_at:null,profiles:{name:teacher.name,username:teacher.username}};
+          const paid={...bill,id:"10000000-0000-4000-8000-000000000012",reference:"DEMO-PAGO-002",status:"paid",provider:"flow",paid_at:now};
+          let role="admin";
+          const server=createServer((req,res)=>{
+            res.setHeader("Content-Type","application/json");
+            const u=new URL(req.url,fixture),p=u.pathname, q=u.searchParams;
+            const send=x=>res.end(JSON.stringify(x));
+            if(p==="/auth/v1/user") return send({...user,id:role==="admin"?user.id:teacherId});
+            // No call from this screenshot harness may create, modify, or submit anything.
+            if(req.method!=="GET" && !p.startsWith("/rest/v1/rpc/")) {res.writeHead(405);return send({message:"Solo lectura; datos de prueba"});}
+            if(p==="/rest/v1/profiles"){
+              const m=role==="admin"?admin:teacher;
+              return send(q.get("id")?.startsWith("eq.")?[m]:(q.get("role")==="eq.instructor"?[teacher,pending]:[admin,teacher,pending]));
+            }
+            if(p==="/rest/v1/instructor_levels") return send(levels);
+            if(p==="/rest/v1/rpc/admin_members_with_access") return send([admin,teacher,pending]);
+            if(p==="/rest/v1/licenses") return send([assigned]);
+            if(p==="/rest/v1/resources") return send(resources);
+            if(p==="/rest/v1/issued_documents") {
+              if(q.get("kind")==="eq.license")return send([pdf]);
+              if(q.get("kind")==="eq.certificate")return send([cert]);
+              return send([cert,pdf]);
+            }
+            if(p==="/rest/v1/classes") return send([cls]);
+            if(p==="/rest/v1/reservations") return send([reservation]);
+            if(p==="/rest/v1/rpc/class_days")return send([{day:date,total:1}]);
+            if(p==="/rest/v1/rpc/portal_statistics")return send({scheduled:1,capacity:20,occupied:4,pending:1,confirmed:2,cancelled:0,active_instructors:2,next_class:{title:cls.title,date,time:cls.start_time,minutes:60,modality:"presencial",instructor:teacher.name}});
+            if(p==="/rest/v1/payment_settings")return send({enabled:["flow"],preferred:"flow"});
+            if(p==="/rest/v1/payments")return send([bill,paid]);
+            if(p==="/rest/v1/notification_outbox")return send([{id:"DEMO-NOTIF-001",kind:"license",source_id:"DEMO-LICENCIA",created_at:now,status:"sent",error:null,sent_at:now},{id:"DEMO-NOTIF-002",kind:"renewal",source_id:"DEMO-RENOVACION",created_at:now,status:"failed",error:"Error ficticio de ejemplo",sent_at:null}]);
+            if(p==="/rest/v1/notification_preferences")return send(["welcome","activation","license","renewal","reminder_30","reminder_15","reminder_7","expired","certificate","charge","paid","confirmed","cancelled"].map(kind=>({kind,enabled:true})));
+            res.writeHead(404);return send({message:"Ruta de prueba no configurada"});
+          });
+          await new Promise(resolve=>server.listen(4182,"127.0.0.1",resolve));
+          const app=spawn("npm",["run","start","--","--hostname","127.0.0.1","--port","4181"],{stdio:"inherit",env:{...process.env,NEXT_PUBLIC_SUPABASE_URL:fixture,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:"test-publishable-key",SUPABASE_SECRET_KEY:"test-fixture-key",PORTAL_URL:"https://portal.example.test",FLOW_SANDBOX_API_KEY:"test-example",FLOW_SANDBOX_SECRET_KEY:"test-example"}});
+          const wait=ms=>new Promise(r=>setTimeout(r,ms));
+          let launched=false;
+          for(let i=0;i<90;i++){try{if((await fetch(origin+"/acceso")).ok){launched=true;break;}}catch{} await wait(1000);}
+          if(!launched){app.kill();server.close();throw new Error("Next no arrancó");}
+          const browser=await chromium.launch({headless:true});
+          const record=[];
+          async function context(authenticated=false){
+           const ctx=await browser.newContext({viewport:{width:1440,height:960},deviceScaleFactor:1,locale:"es-CL",timezoneId:"America/Santiago"});
+           // Images and fonts must be served from the source checkout. No real network or provider calls.
+           await ctx.route("**/*",r=>r.request().url().startsWith(origin+"/")?r.continue():r.abort());
+           if(authenticated){const session={access_token:"a.b.c",refresh_token:"test",expires_at:Math.floor(Date.now()/1000)+3600,user:{...user,id:role==="admin"?user.id:teacherId}};await ctx.addCookies([{url:origin,name:"sb-127-auth-token",value:"base64-"+Buffer.from(JSON.stringify(session)).toString("base64url")}]);}
+           return ctx;
+          }
+          async function capture(ctx,id,path,heading,open){
+           const page=await ctx.newPage();
+           try{
+            const response=await page.goto(origin+path,{waitUntil:"networkidle",timeout:35000});
+            if(!response?.ok())throw new Error("HTTP "+response?.status());
+            await page.getByRole("heading",{name:heading,exact:true}).first().waitFor({state:"visible",timeout:12000});
+            await page.evaluate(()=>document.fonts.ready);
+            if(open)await open(page);
+            await page.waitForTimeout(400);
+            const filename=id+".png";
+            await page.screenshot({path:OUT+"/"+filename,fullPage:!open,animations:"disabled"});
+            record.push({id,path,heading,filename,role:role,environment:"loopback-fixture",result:"ok"});
+           }catch(err){record.push({id,path,heading,role,result:"error",error:String(err).slice(0,600)});console.log("Omitida:",id,String(err).slice(0,180));}
+           finally{await page.close();}
+          }
+          const button=(name,extra)=>async p=>{await p.getByRole("button",{name,exact:true}).first().click({timeout:8000}); if(extra)await extra(p);else await p.getByRole("dialog").waitFor({state:"visible"});};
+          try{
+           const signIn=await context(false);
+           await capture(signIn,"ACCESO-01","/acceso","Iniciar sesión");
+           await capture(signIn,"ACCESO-02","/acceso","Iniciar sesión",async p=>{await p.getByLabel("Usuario",{exact:true}).fill("USUARIO_DEMO");await p.getByRole("button",{name:"Continuar",exact:true}).click();await p.getByRole("button",{name:"Ingresar",exact:true}).waitFor({state:"visible"});});
+           await capture(signIn,"ACCESO-03","/recuperar","Recuperar contraseña");
+           await capture(signIn,"SOPORTE-01","/denegado","Acceso denegado");
+           await signIn.close();
+           role="admin";const a=await context(true); const adminPath="/portal/admin";
+           await capture(a,"ADM-01-inicio","/portal","Bienvenido a tu espacio XDAW.");
+           await capture(a,"ADM-02-panel",adminPath,"Administración");
+           await capture(a,"ADM-03-lista",adminPath+"/instructores","Instructores");
+           await capture(a,"ADM-03-nuevo",adminPath+"/instructores","Instructores",button("Crear usuario"));
+           await capture(a,"ADM-03-editar",adminPath+"/instructores","Instructores",button("Revisar"));
+           await capture(a,"ADM-04-roles",adminPath+"/permisos","Permisos");
+           await capture(a,"ADM-04-editar",adminPath+"/permisos","Permisos",button("Revisar"));
+           await capture(a,"ADM-04-administradores",adminPath+"/administradores","Administradores");
+           await capture(a,"ADM-05-listado",adminPath+"/licencias","Licencias");
+           await capture(a,"ADM-05-asignar",adminPath+"/licencias","Licencias",button("Asignar licencia"));
+           await capture(a,"ADM-06-editar",adminPath+"/licencias","Licencias",button("Editar"));
+           await capture(a,"ADM-06-historial",adminPath+"/licencias","Licencias",async p=>{await p.getByRole("button",{name:/Más acciones para/}).first().click();await p.getByRole("button",{name:"Historial",exact:true}).click();await p.getByRole("dialog").waitFor({state:"visible"});});
+           await capture(a,"ADM-07-certificados",adminPath+"/licencias?vista=certificados","Licencias");
+           await capture(a,"ADM-07-emitir",adminPath+"/licencias","Licencias",button("Emitir certificado"));
+           await capture(a,"ADM-08-reservas","/portal/reservas","Reservas");
+           await capture(a,"ADM-08-gestionar","/portal/reservas","Reservas",button("Gestionar reserva"));
+           await capture(a,"ADM-09-contenido",adminPath+"/contenido","Contenido");
+           await capture(a,"ADM-09-subir",adminPath+"/contenido","Contenido",button("Subir recurso"));
+           await capture(a,"ADM-09-editar",adminPath+"/contenido","Contenido",button("Editar"));
+           await capture(a,"ADM-10-historial",adminPath+"/notificaciones","Notificaciones");
+           await capture(a,"ADM-10-config",adminPath+"/notificaciones?vista=configuracion","Notificaciones");
+           await capture(a,"ADM-PAGOS",adminPath+"/pagos","Pagos");
+           await capture(a,"ADM-PAGOS-nuevo",adminPath+"/pagos","Pagos",button("Nuevo cobro"));
+           await capture(a,"RES-01-calendario","/portal/clases?mes="+date.slice(0,7),"Mis clases");
+           await capture(a,"ESTADISTICAS","/portal/estadisticas","Estadísticas");
+           await a.close();
+           role="instructor";const u=await context(true);
+           await capture(u,"INS-02-inicio","/portal","Bienvenido a tu espacio XDAW.");
+           await capture(u,"INS-03-perfil","/portal/perfil","Mi perfil");
+           await capture(u,"INS-04-licencia","/portal/licencias","Mi licencia");
+           await capture(u,"INS-06-videos","/portal/videos","Biblioteca audiovisual");
+           await capture(u,"INS-06-documentos","/portal/documentos","Biblioteca documental");
+           await capture(u,"PAG-01-pagos","/portal/pagos","Mis pagos");
+           await capture(u,"PAG-01-opciones","/portal/pagos","Mis pagos",button("Pagar con Flow"));
+           await u.close();
+           // Public official demo pages serve as additional read-only references if a fixture check fails.
+           const demo=await context(false);
+           await capture(demo,"DEMO-ADMIN","/demo/admin","Administración");
+           await capture(demo,"DEMO-INSTRUCTORES","/demo/admin/instructores","Instructores");
+           await capture(demo,"DEMO-CONTENIDOS","/demo/admin/contenido","Contenido");
+           await capture(demo,"DEMO-LICENCIAS","/demo/admin/licencias","Licencias");
+           await demo.close();
+          }finally{
+           await writeFile(OUT+"/manifest.json",JSON.stringify({note:"Capturas del código original de PortalXdaw ejecutado en entorno local con datos ficticios. No se accedió ni se modificó producción.",commit:process.env.GITHUB_SHA,records:record},null,2));
+           console.log("Capturas correctas:",record.filter(r=>r.result==="ok").length,"Omitidas:",record.filter(r=>r.result!=="ok").length);
+           await browser.close();app.kill();server.close();
+          }
+          if(!record.some(r=>r.result==="ok"))process.exitCode=1;
+          XDAW_SCRIPT
+          node .manuales-capturas.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capturas-xdaw-datos-ficticios
+          path: capturas-xdaw/
+          retention-days: 7
+          if-no-files-found: warn
