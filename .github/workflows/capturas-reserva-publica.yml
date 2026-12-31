@@ -1,0 +1,90 @@
+name: Capturas reserva pública XDAW (datos ficticios)
+on:
+  push:
+    branches: ['docs/capturas-manuales-20261230']
+    paths: ['.github/workflows/capturas-reserva-publica.yml']
+permissions:
+  contents: read
+jobs:
+  capturas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: AnymuzzOps/xdaw
+          ref: 8a51b98ee61e46304fc843a131c99572c161de85
+          path: sitio-xdaw
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - name: Capturar flujo web público en local
+        shell: bash
+        run: |
+          mkdir -p reserva-capturas
+          python3 -m http.server 4183 --bind 127.0.0.1 --directory sitio-xdaw > /tmp/xdaw-static.log 2>&1 &
+          cat > .captura-reserva.mjs <<'SCRIPT'
+          import { chromium } from "playwright";
+          import { writeFile } from "node:fs/promises";
+          const origin="http://127.0.0.1:4183";
+          const api="https://portal-xdaw.vercel.app";
+          const time=new Date(Date.now()+7*86400000).toISOString();
+          const public_id="10000000-0000-4000-8000-000000000021";
+          const person={public_id,name:"Instructora Ejemplo",city:"Santiago",region:"Metropolitana",specialties:"XDAW Dance",venue:"Centro de ejemplo",bio:"Datos de demostración"};
+          const row={id:"10000000-0000-4000-8000-000000000022",public_id,instructor_name:person.name,starts_at:time,duration_minutes:60,price_clp:5000,available:12,modality:"presencial",location:"Santiago",title:"Clase XDAW de ejemplo",description:"Clase de demostración para el manual."};
+          const b=await chromium.launch({headless:true});
+          const c=await b.newContext({viewport:{width:1440,height:960},locale:"es-CL",timezoneId:"America/Santiago"});
+          let mockSubmits=0;
+          await c.route("**/*",async r=>{
+            const u=new URL(r.request().url());
+            if(u.origin===origin)return r.continue();
+            if(u.origin===api){
+              const headers={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"Content-Type","Access-Control-Allow-Methods":"GET,POST,OPTIONS"};
+              if(r.request().method()==="OPTIONS")return r.fulfill({status:204,headers});
+              if(u.pathname==="/api/clases")return r.fulfill({status:200,headers,json:[row]});
+              if(u.pathname==="/api/directorio")return r.fulfill({status:200,headers,json:[person]});
+              if(u.pathname.startsWith("/api/directorio/"))return r.fulfill({status:200,headers,json:person});
+              if(u.pathname==="/api/reservas"&&r.request().method()==="POST"){
+                mockSubmits++;
+                return r.fulfill({status:201,headers,json:{status:"pending",code:"DEMO-RESERVA-001"}});
+              }
+            }
+            return r.abort();
+          });
+          const p=await c.newPage();
+          try{
+            await p.goto(origin+"/clases/",{waitUntil:"domcontentloaded"});
+            await p.getByRole("button",{name:"Reservar",exact:true}).first().waitFor({state:"visible",timeout:15000});
+            await p.locator("#agenda").scrollIntoViewIfNeeded();
+            await p.locator("#agenda").screenshot({path:"reserva-capturas/RES-01-buscar.png"});
+            await p.getByRole("button",{name:"Ver detalles",exact:true}).first().click();
+            await p.locator("#schedule article").first().screenshot({path:"reserva-capturas/RES-01-detalle.png"});
+            await p.getByRole("button",{name:"Reservar",exact:true}).first().click();
+            const dialog=p.locator("#reservation");
+            await dialog.waitFor({state:"visible"});
+            await dialog.screenshot({path:"reserva-capturas/RES-02-formulario.png"});
+            await dialog.getByLabel("Nombre",{exact:true}).fill("Participante Ejemplo");
+            await dialog.getByLabel("Correo electrónico",{exact:true}).fill("participante@example.test");
+            await dialog.getByLabel("Participantes",{exact:true}).fill("2");
+            await dialog.screenshot({path:"reserva-capturas/RES-02-enviar.png"});
+            await dialog.getByRole("button",{name:"Enviar solicitud",exact:true}).click();
+            await dialog.getByRole("heading",{name:"Solicitud recibida",exact:true}).waitFor({state:"visible"});
+            if(mockSubmits!==1)throw Error("La solicitud no se resolvió con fixture aislado");
+            await dialog.screenshot({path:"reserva-capturas/RES-02-confirmacion-simulada.png"});
+            await writeFile("reserva-capturas/manifest.json",JSON.stringify({note:"Capturas del sitio público original en servidor local. Las consultas y el envío de reserva usan exclusivamente respuestas simuladas e interceptadas; ninguna solicitud llegó al portal ni se reservó un cupo.",sourceCommit:"8a51b98ee61e46304fc843a131c99572c161de85",files:["RES-01-buscar.png","RES-01-detalle.png","RES-02-formulario.png","RES-02-enviar.png","RES-02-confirmacion-simulada.png"]},null,2));
+          }finally{await b.close();}
+          SCRIPT
+          node .captura-reserva.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capturas-xdaw-reserva-publica-ficticia
+          path: reserva-capturas/
+          retention-days: 7
+          if-no-files-found: warn
